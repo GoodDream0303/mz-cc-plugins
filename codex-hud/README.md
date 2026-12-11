@@ -5,6 +5,12 @@ WT tabs or separate PowerShell windows. The official CLI and native statusline
 remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
 task names retain their original language.
 
+## Version 0.8.4: clearer tool call summaries
+
+Calls without a recognized operation appear as counts under Run command or
+Run script. Mixed calls show the operations HUD can identify. Counts still
+reflect individual calls, with separate counts for each status.
+
 ## Version 0.8.3: wrapped progress
 
 Long public progress wraps to the terminal width instead of being truncated to

@@ -50,7 +50,7 @@ test('only agent operations show task targets while Git subcommands remain visib
 test('core aliases aggregate under one major while preserving per-status counts and caller-owned metadata',()=>{
  const c=set(set(defaultConfig(),'display.showTools',true),'display.toolsMaxVisible',0),s={...emptySnapshot('parent'),tools:[{id:'a',name:'exec',status:'done'},{id:'b',name:'exec',status:'done'},{id:'c',name:'functions.exec',status:'done'},{id:'d',name:'exec',status:'failed'},{id:'e',name:'exec',status:'cancelled'}]},before=structuredClone(s);
  const text=render(s,c,{width:240,height:30,color:false}).lines.join('\n');
- for(const part of ['Run script ›','✓ Unclassified ×3','✗ Unclassified ×1','⊘ Unclassified ×1'])assert.ok(text.includes(part),part);assert.deepEqual(s,before);
+ for(const part of ['Run script ›','✓ ×3','✗ ×1','⊘ ×1'])assert.ok(text.includes(part),part);assert.deepEqual(s,before);
 });
 test('tool name limits truncate the translated label by terminal cells',()=>{
  const c=set(set(defaultConfig(),'display.showTools',true),'display.toolNameMaxLength',7),s={...emptySnapshot('parent'),tools:[{id:'a',name:'exec_command',status:'running'}]};

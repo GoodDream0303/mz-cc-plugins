@@ -18,14 +18,14 @@ export function toolRows(snapshot, config, options) {
     const { width, now } = options, language = get(config, 'language');
     const label = (en, zh, trad = zh) => language === 'en' ? en : language === 'zh-Hant' ? trad : zh;
     const ink = (text, key) => colorize(text, get(config, 'colors.' + key), options.color && !process.env.NO_COLOR);
-    const minorLabels = { read: label('Read', '读取', '讀取'), search: label('Search', '搜索', '搜尋'), list: label('List', '列举', '列舉'), write: label('Edit', '修改'), copy: label('Copy', '复制', '複製'), move: label('Move', '移动', '移動'), delete: label('Delete', '删除', '刪除'), archive: label('Archive', '压缩解压', '壓縮解壓'), build: label('Build', '构建', '建置'), test: label('Test', '测试', '測試'), check: label('Check', '校验', '校驗'), benchmark: label('Benchmark', '性能测试', '效能測試'), install: label('Dependencies', '依赖管理', '相依管理'), environment: label('Environment', '环境检查', '環境檢查'), process: label('Processes', '进程管理', '程序管理'), network: label('Network', '网络操作', '網路操作'), wait: label('Wait', '等待'), git: 'Git', other: label('Unclassified', '未分类', '未分類') };
+    const minorLabels = { read: label('Read', '读取', '讀取'), search: label('Search', '搜索', '搜尋'), list: label('List', '列举', '列舉'), write: label('Edit', '修改'), copy: label('Copy', '复制', '複製'), move: label('Move', '移动', '移動'), delete: label('Delete', '删除', '刪除'), archive: label('Archive', '压缩解压', '壓縮解壓'), build: label('Build', '构建', '建置'), test: label('Test', '测试', '測試'), check: label('Check', '校验', '校驗'), benchmark: label('Benchmark', '性能测试', '效能測試'), install: label('Dependencies', '依赖管理', '相依管理'), environment: label('Environment', '环境检查', '環境檢查'), process: label('Processes', '进程管理', '程序管理'), network: label('Network', '网络操作', '網路操作'), wait: label('Wait', '等待'), git: 'Git', other: '' };
     const gitVerbs = new Set(['status', 'diff', 'log', 'show', 'add', 'commit', 'fetch', 'push', 'pull', 'merge', 'rebase', 'checkout', 'switch', 'branch', 'restore', 'reset', 'rev-parse', 'ls-remote', 'cat-file', 'worktree', 'tag', 'stash']);
     function minor(action) {
         if (!action)
             return minorLabels.other;
         if (action.kind === 'mixed') {
             const operations = action.operations ?? ['other'];
-            return [...new Set(operations)].filter(kind => Object.hasOwn(minorLabels, kind)).sort((a, b) => Object.keys(minorLabels).indexOf(a) - Object.keys(minorLabels).indexOf(b)).map(kind => minorLabels[kind]).join('+') || minorLabels.other;
+            return [...new Set(operations)].filter(kind => Object.hasOwn(minorLabels, kind)).sort((a, b) => Object.keys(minorLabels).indexOf(a) - Object.keys(minorLabels).indexOf(b)).map(kind => minorLabels[kind]).filter(Boolean).join('+');
         }
         if (action.kind === 'git' && action.target && gitVerbs.has(action.target))
             return 'Git ' + action.target;
@@ -80,7 +80,8 @@ export function toolRows(snapshot, config, options) {
     const shortened = (name) => get(config, 'display.toolNameMaxLength') ? truncate(name, get(config, 'display.toolNameMaxLength')) : sanitize(name);
     function entryText(entry) {
         const elapsed = entry.count === 1 ? toolTime(entry.tool, now) : '';
-        return ink(glyph(entry.tool.status) + entry.minor + ' ×' + entry.count + (elapsed ? ' · ' + elapsed : ''), foreground(entry.tool.status));
+        const name = entry.minor ? entry.minor + ' ' : '';
+        return ink(glyph(entry.tool.status) + name + '×' + entry.count + (elapsed ? ' · ' + elapsed : ''), foreground(entry.tool.status));
     }
     function majorName(item, short = false) {
         return item.major === 'command' ? short ? label('Cmd', '命令') : label('Run command', '执行命令', '執行命令') : short ? label('Script', '脚本', '腳本') : label('Run script', '执行脚本', '執行腳本');
@@ -88,7 +89,7 @@ export function toolRows(snapshot, config, options) {
     function format(item, short = false) {
         if (item.major) {
             const name = majorName(item, short), entries = item.entries;
-            if (entries.length === 1 && entries[0].minor === minorLabels.other) {
+            if (entries.length === 1 && !entries[0].minor) {
                 const entry = entries[0], elapsed = entry.count === 1 ? toolTime(entry.tool, now) : '';
                 return ink(glyph(entry.tool.status) + shortened(name) + ' ×' + entry.count + (elapsed ? ' · ' + elapsed : ''), foreground(entry.tool.status));
             }
@@ -96,7 +97,8 @@ export function toolRows(snapshot, config, options) {
         }
         const entry = item.entries[0], tool = entry.tool, action = tool.action;
         const target = action && isAgentAction(action) && action.target ? (snapshot.agents.find(agent => agent.id === action.target)?.name ?? action.target).replace(/^\/root\//, '') : undefined;
-        const name = action ? (actionLabels[action.kind] ?? minor(action)) + (target ? ' · ' + sanitize(target) : '') : names.get(tool.name) ?? tool.name;
+        const actionName = action ? (actionLabels[action.kind] ?? minor(action)) : undefined;
+        const name = (actionName || names.get(tool.name) || tool.name) + (target ? ' · ' + sanitize(target) : '');
         const elapsed = action ? toolTime(tool, now) : '';
         return ink(glyph(tool.status) + shortened(name) + (action ? (elapsed ? ' · ' + elapsed : '') : ' ×' + entry.count), foreground(tool.status));
     }

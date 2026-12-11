@@ -50,9 +50,10 @@ test('current/recent counts, expiry, colors and all languages survive group pack
  }finally{if(previous===undefined)delete process.env.NO_COLOR;else process.env.NO_COLOR=previous;}
 });
 
-test('unrecognized work stays a generic category while unrelated tools keep their existing limits',()=>{
- const tools=[tool('known','read'),{id:'unknown',name:'functions.exec_command',status:'done'},{id:'one',name:'other.exec',status:'done'},{id:'two',name:'mcp__docs__query',status:'done'}];
- const text=output(tools).lines.join('\n');assert.match(text,/Read ×1/);assert.match(text,/Unclassified ×1/);assert.match(text,/mcp__docs__query/);assert.doesNotMatch(text,/other\.exec|PowerShell/);
+test('generic calls keep their count and mixed calls display known operations',()=>{
+ const mixed={...tool('mixed','mixed'),action:{kind:'mixed',operations:['read','search','other']}};
+ const tools=[tool('known','read'),mixed,{id:'unknown',name:'functions.exec_command',status:'done'},{id:'one',name:'other.exec',status:'done'},{id:'two',name:'mcp__docs__query',status:'done'}];
+ const text=output(tools).lines.join('\n');assert.match(text,/Read ×1/);assert.match(text,/Read\+Search ×1/);assert.match(text,/✓ ×1/);assert.match(text,/mcp__docs__query/);assert.doesNotMatch(text,/Unclassified|other\.exec|PowerShell/);
 });
 
 test('a tiny Chinese pane preserves the minor label when a repeated major prefix cannot fit',()=>{
