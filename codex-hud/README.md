@@ -5,6 +5,11 @@ WT tabs or separate PowerShell windows. The official CLI and native statusline
 remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
 task names retain their original language.
 
+## Version 0.8.5
+
+Context percentages now follow the Codex CLI status line. With 40,739 tokens
+in a 475,000-token window, the HUD shows 6% used or 94% remaining.
+
 ## Version 0.8.4: clearer tool call summaries
 
 Calls without a recognized operation appear as counts under Run command or

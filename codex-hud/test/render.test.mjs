@@ -140,8 +140,14 @@ test('renderer respects imported activity preferences and weekly-only quota labe
  const {config}=importClaude({display:{showTools:false,showAgents:true,showTodos:true,showMcp:true,showSessionTokens:true,sevenDayThreshold:0}});const text=render(sample(),config,{width:140,height:50,color:false}).lines.join('\n');
  assert.ok(!text.includes('secret-tool'));assert.doesNotMatch(text,/MCP/);assert.match(text,/分析/);assert.match(text,/验证驱动/);assert.match(text,/7d/);assert.doesNotMatch(text,/5h:/);assert.match(text,/120/);assert.ok(!text.includes('200 Token'));
 });
-test('renderer uses latest context and cannot inflate it with cumulative counters',()=>{
- const text=render(sample(),defaultConfig(),{width:120,height:50,color:false}).lines.join('\n');assert.match(text,/15%/);assert.ok(!text.includes('60%'));
+test('renderer matches Codex context baseline while using latest usage',()=>{
+ const text=render(sample(),defaultConfig(),{width:120,height:50,color:false}).lines.join('\n');assert.match(text,/100%/);assert.ok(!text.includes('60%'));
+});
+test('renderer uses Codex baseline for remaining context',()=>{
+ const snapshot={...emptySnapshot('abc'),context:{used:40739,window:475000}};
+ const text=render(snapshot,defaultConfig(),{width:120,height:50,color:false}).lines.join('\n');assert.match(text,/Context █░░░░░░░░░ 6%/);
+ const remaining=set(defaultConfig(),'display.contextValue','remaining');
+ assert.match(render(snapshot,remaining,{width:120,height:50,color:false}).lines.join('\n'),/94% remaining/);
 });
 test('terminal wrapping keeps short quota labels together when a word can move to the next line',()=>{
  const lines=wrapAnsi('Context 1234 | 7d: 10%',16);assert.ok(lines.some(line=>line.includes('7d:')));assert.ok(lines.every(line=>displayWidth(line)<=16));

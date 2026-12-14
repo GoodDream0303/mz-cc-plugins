@@ -79,10 +79,10 @@ try {
    }
    $text=$parts -join "`n"
   }
-  if([regex]::Matches($text,'22\.5%').Count -ge 2){break}
+  if([regex]::Matches($text,'18%').Count -ge 2){break}
   Start-Sleep -Milliseconds 200
  } while([DateTime]::UtcNow -lt $deadline)
- if([regex]::Matches($text,'22\.5%').Count -lt 2){throw 'Automatic HUD telemetry did not appear.'}
+ if([regex]::Matches($text,'18%').Count -lt 2){throw 'Automatic HUD telemetry did not appear.'}
  Invoke-HudSmokeHook | Out-Null
  $after=@(Get-ChildItem -LiteralPath $runtime -Filter '*.json' | Where-Object {$_.BaseName -match '^[a-f0-9-]{36}$'})
  if($after.Count -ne 1){throw 'The repeated startup hook created another display.'}

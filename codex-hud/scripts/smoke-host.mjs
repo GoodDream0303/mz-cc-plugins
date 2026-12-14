@@ -51,7 +51,7 @@ if(process.argv[2]==='--fixture'){
  async function ready(role){return wait(()=>{try{const d=descriptor(role);return d?.state==='running'&&fs.existsSync(path.join(root,'ready-'+role+'.json'))?d:undefined;}catch{return;}},role+' did not create a waiting HUD');}
  async function bind(role,id,percent){
   const request=path.join(root,'request-'+role+'.json'),result=path.join(root,'result-'+role+'.json'),transcript=path.join(root,role+'-'+id+'.jsonl');
-  const row=(type,payload)=>JSON.stringify({type,payload})+'\n';fs.writeFileSync(transcript,row('session_meta',{id,cwd,source:'cli'})+row('event_msg',{type:'token_count',info:{last_token_usage:{input_tokens:percent*1000,cached_input_tokens:0,output_tokens:0,total_tokens:percent*1000},model_context_window:100000}}));
+  const row=(type,payload)=>JSON.stringify({type,payload})+'\n';fs.writeFileSync(transcript,row('session_meta',{id,cwd,source:'cli'})+row('event_msg',{type:'token_count',info:{last_token_usage:{input_tokens:12000+percent*1000,cached_input_tokens:0,output_tokens:0,total_tokens:12000+percent*1000},model_context_window:112000}}));
   if(fs.existsSync(result))fs.unlinkSync(result);fs.writeFileSync(request,JSON.stringify({hook_event_name:'SessionStart',source:'resume',session_id:id,transcript_path:transcript,cwd}));
   const response=await wait(()=>fs.existsSync(result)?read(result):undefined,'Synthetic hook did not return');assert.equal(response.code,0);assert.equal(response.stdout,'');assert.equal(response.stderr,'');
   await wait(()=>descriptor(role)?.sessionId===id,'Hook did not bind the synthetic thread to '+role);fs.unlinkSync(request);

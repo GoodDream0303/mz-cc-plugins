@@ -1,5 +1,6 @@
 import { get, unsupported } from './config.js';
 import { colorize, displayWidth, sanitize, truncate, wrapAnsi, wrapFields } from './terminal-text.js';
+import { contextRemainingPercent, contextUsedPercent } from './context-usage.js';
 import { agentRows } from './agent-display.js';
 import { toolRows } from './tool-display.js';
 function num(n) { return n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)); }
@@ -82,9 +83,9 @@ export function render(s, c, o = {}) {
     const tokenParts = [];
     if (on('showContextBar')) {
         if (s.context && s.context.window > 0) {
-            const p = Math.max(0, Math.min(100, s.context.used / s.context.window * 100));
+            const p = contextUsedPercent(s.context.used, s.context.window), remaining = contextRemainingPercent(s.context.used, s.context.window);
             const mode = get(c, 'display.contextValue');
-            const value = mode === 'tokens' ? num(s.context.used) + '/' + num(s.context.window) : mode === 'remaining' ? percent(100 - p) + '% ' + label('remaining', '剩余', '剩餘') : mode === 'both' ? percent(p) + '% (' + num(s.context.used) + '/' + num(s.context.window) + ')' : percent(p) + '%';
+            const value = mode === 'tokens' ? num(s.context.used) + '/' + num(s.context.window) : mode === 'remaining' ? percent(remaining) + '% ' + label('remaining', '剩余', '剩餘') : mode === 'both' ? percent(p) + '% (' + num(s.context.used) + '/' + num(s.context.window) + ')' : percent(p) + '%';
             tokenParts.push(ink(label('Context ', '上下文 ') + bar(p) + ' ' + value, p >= get(c, 'display.contextCriticalThreshold') ? 'critical' : p >= get(c, 'display.contextWarningThreshold') ? 'warning' : 'context'));
         }
         else

@@ -36,11 +36,11 @@ try {
     if ($item.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern,[ref]$pattern)) { $parts += $pattern.DocumentRange.GetText(12000) }
    }
    $text = $parts -join "`n"
-   if ([regex]::Matches($text,'22\.5%').Count -ge 2) { break }
+   if ([regex]::Matches($text,'18%').Count -ge 2) { break }
   }
   Start-Sleep -Milliseconds 200
  }
- if ([regex]::Matches($text,'22\.5%').Count -lt 2) { throw 'The attached pane did not display the existing session.' }
+ if ([regex]::Matches($text,'18%').Count -lt 2) { throw 'The attached pane did not display the existing session.' }
  if (-not $text.Contains('Codex was not started')) { throw 'The original owner pane was not preserved.' }
  & node ./bin/hud.mjs stop --launch $displayId | Out-Null
  $deadline = [DateTime]::UtcNow.AddSeconds(6)

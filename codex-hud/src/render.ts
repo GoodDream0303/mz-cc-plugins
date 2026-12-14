@@ -1,6 +1,7 @@
 import {get,unsupported,type Config} from './config.js';
 import {colorize,displayWidth,sanitize,truncate,wrapAnsi,wrapFields} from './terminal-text.js';
 import type {HudSnapshot,Quota} from './types.js';
+import {contextRemainingPercent,contextUsedPercent} from './context-usage.js';
 import {agentRows} from './agent-display.js';
 import {toolRows} from './tool-display.js';
 export interface RenderResult {lines:string[];totalLines:number;pages:number}
@@ -57,8 +58,8 @@ export function render(s:HudSnapshot,c:Config,o:RenderOptions={}):RenderResult {
  const tokenParts:string[]=[];
  if(on('showContextBar')){
   if(s.context&&s.context.window>0){
-   const p=Math.max(0,Math.min(100,s.context.used/s.context.window*100));const mode=get(c,'display.contextValue');
-   const value=mode==='tokens'?num(s.context.used)+'/'+num(s.context.window):mode==='remaining'?percent(100-p)+'% '+label('remaining','剩余','剩餘'):mode==='both'?percent(p)+'% ('+num(s.context.used)+'/'+num(s.context.window)+')':percent(p)+'%';
+   const p=contextUsedPercent(s.context.used,s.context.window),remaining=contextRemainingPercent(s.context.used,s.context.window);const mode=get(c,'display.contextValue');
+   const value=mode==='tokens'?num(s.context.used)+'/'+num(s.context.window):mode==='remaining'?percent(remaining)+'% '+label('remaining','剩余','剩餘'):mode==='both'?percent(p)+'% ('+num(s.context.used)+'/'+num(s.context.window)+')':percent(p)+'%';
    tokenParts.push(ink(label('Context ','上下文 ')+bar(p)+' '+value,p>=get(c,'display.contextCriticalThreshold')?'critical':p>=get(c,'display.contextWarningThreshold')?'warning':'context'));
   }else tokenParts.push(ink(label('Context: ','上下文: ')+unknown,'label'));
  }
