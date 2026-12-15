@@ -5,6 +5,13 @@ WT tabs or separate PowerShell windows. The official CLI and native statusline
 remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
 task names retain their original language.
 
+## Version 0.8.7
+
+The bundled psmux client and server wake less often in idle sessions, including
+after you close the HUD with `q`. On a local Windows console, input and screen
+updates wake the client as they arrive. The server also wakes for commands
+and session changes.
+
 ## Version 0.8.6
 
 The HUD combines heartbeat and session checks to reduce idle file reads.
@@ -517,7 +524,9 @@ fitting resumes after a manual drag. Additional internal panes or changed host
 identity stop automatic resizing and leave the existing size in place.
 While a verified growth is pending, the HUD clips to its current viewport without
 showing a temporary pager. Genuine overflow at the size cap still shows paging.
-Use q to close the HUD, or `stop --launch <launch-id>` to request its exit.
+Press `q` in the HUD pane or run `stop --launch <launch-id>` to close the viewer
+and its process observer. The HUD pane closes and Codex gets the space back.
+The psmux client, server and launch wrappers exit when the hosted Codex session ends.
 Ctrl+C does not close the HUD; terminal selection/copy shortcuts remain available.
 
 ## Event-driven refresh

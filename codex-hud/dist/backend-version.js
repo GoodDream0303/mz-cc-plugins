@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 export const upstreamBackendCommit = '20aa1d7254ee93f64dafa059ef89341d9767470a';
+// Explicit portable v1 installations still use the original verified build.
+const portableV1 = {
+    format: 1, version: '3.4.0-hud-compact-v1', upstreamCommit: upstreamBackendCommit,
+    sha256: '7bb642e5c36a7af4f0466a95a8d2d11e159885e953682748a2575c5a9afd1055'
+};
 const backendDirectory = fileURLToPath(new URL('../backend/', import.meta.url));
 const verifiedPackages = new Map();
 function artifactStamp(binary) {
@@ -43,10 +48,11 @@ export function verifyBackend(binary, output, pin) {
     const version = versions[0];
     if (/^psmux 3\.4\.0 \(20aa1d7\b/.test(version))
         return { kind: 'upstream' };
-    if (!/^psmux 3\.4\.0-hud-compact-v1 \(20aa1d7\b/.test(version))
+    const compact = /^psmux (3\.4\.0-hud-compact-v[12]) \(20aa1d7\b/.exec(version);
+    if (!compact)
         return;
-    const expected = pin ?? packagedPin();
-    if (expected?.format !== 1 || expected.version !== '3.4.0-hud-compact-v1' || expected.upstreamCommit !== upstreamBackendCommit || !/^[a-f0-9]{64}$/.test(expected.sha256))
+    const expected = pin ?? (compact[1] === portableV1.version ? portableV1 : packagedPin());
+    if (expected?.format !== 1 || expected.version !== compact[1] || expected.upstreamCommit !== upstreamBackendCommit || !/^[a-f0-9]{64}$/.test(expected.sha256))
         return;
     try {
         if (binaryDigest(binary) !== expected.sha256)

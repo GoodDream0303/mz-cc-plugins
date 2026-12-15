@@ -1,9 +1,9 @@
 {
   "kind": "psmux-hud-compact-build/1",
-  "status": "held-drag synchronization release built and clean-PATH verified; native GUI acceptance pending root",
+  "status": "Compact v2 release built with idle client and persistent connection wakeups",
   "sourceCommit": "20aa1d7254ee93f64dafa059ef89341d9767470a",
   "feature": "hud-compact",
-  "versionMarker": "3.4.0-hud-compact-v1",
+  "versionMarker": "3.4.0-hud-compact-v2",
   "rustToolchain": "1.99.1-x86_64-pc-windows-gnu",
   "cargoCommand": [
     "cargo",
@@ -17,7 +17,7 @@
     "--offline"
   ],
   "pathOrder": [
-    "tools/msys2/mingw64/bin",
+    "tools/mingw64/bin",
     "toolchain/bin",
     "toolchain/lib/rustlib/x86_64-pc-windows-gnu/bin",
     "toolchain/lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained"
@@ -38,8 +38,8 @@
       "hasUpstreamOriginal": true
     },
     {
-      "path": "src/main.rs",
-      "sha256": "3ef86a9a420e228b2f5539b73a0cbed8d117b81dfa615fdc47f96598e3b60e59",
+      "path": "src/client.rs",
+      "sha256": "2cc9e1c2dd0ee76a112ce6a0f2944c09de28f3ab942744494c83088ae7ed9e73",
       "hasUpstreamOriginal": true
     },
     {
@@ -48,18 +48,8 @@
       "hasUpstreamOriginal": false
     },
     {
-      "path": "src/tree.rs",
-      "sha256": "c0b7076803391432b5f237955b1db002ded1a74933d9ba27d91708c17ff6afe6",
-      "hasUpstreamOriginal": true
-    },
-    {
-      "path": "src/client.rs",
-      "sha256": "9960a11680a8fda1b4ffd53a281079a67f3c0268ae4d6bcd6d3ad651f5bef69f",
-      "hasUpstreamOriginal": true
-    },
-    {
-      "path": "src/types.rs",
-      "sha256": "66b3b7c804e941037a61c2de0253e3442607c00098a981c35971f3bd6de27a22",
+      "path": "src/main.rs",
+      "sha256": "1c00552e939b380ac551662058488e8d0add23903f95fb047acdd99e430de2ca",
       "hasUpstreamOriginal": true
     },
     {
@@ -68,8 +58,33 @@
       "hasUpstreamOriginal": true
     },
     {
+      "path": "src/platform.rs",
+      "sha256": "c34a88bde6a339682939b65659248f7fc16d2ba60ce7f70d0a8740a65ca95410",
+      "hasUpstreamOriginal": true
+    },
+    {
+      "path": "src/server/connection.rs",
+      "sha256": "9ee8054df60dc5f0452029cfb92d1ef559bbb7c0d00ea7d9bb9806f65cc6f0a1",
+      "hasUpstreamOriginal": true
+    },
+    {
       "path": "src/server/mod.rs",
-      "sha256": "1cf8bce82c6bdea6a98304ae936a0688ce2c90f33ee19c04887dae5f43f22282",
+      "sha256": "fd0b48fce834fda9c8a71968a47a4078a952f3a8559b27630ac510b905ae7a77",
+      "hasUpstreamOriginal": true
+    },
+    {
+      "path": "src/ssh_input.rs",
+      "sha256": "584a7717c043ca090eb33a17ad6df2be2013db3d1224f791329d1da2416f4d17",
+      "hasUpstreamOriginal": true
+    },
+    {
+      "path": "src/tree.rs",
+      "sha256": "c0b7076803391432b5f237955b1db002ded1a74933d9ba27d91708c17ff6afe6",
+      "hasUpstreamOriginal": true
+    },
+    {
+      "path": "src/types.rs",
+      "sha256": "70f42588b25b86b08b5c2db1f843d895c2de9ee7f0aa1afc2b0024a2b17fd390",
       "hasUpstreamOriginal": true
     },
     {
@@ -78,50 +93,47 @@
       "hasUpstreamOriginal": true
     },
     {
-      "path": "tests-rs/test_hud_compact_render.rs",
-      "sha256": "9f56b117798e7dea863b5174545ae22de27a17e6508ea84c4155e24da7103bc9",
+      "path": "tests-rs/test_hud_compact_lifecycle.rs",
+      "sha256": "7ba960ded09440bb019e77177b32a4c5fb1a35e7039b9fe77d6b4d26ed45eb89",
       "hasUpstreamOriginal": false
     },
     {
-      "path": "tests-rs/test_hud_compact_lifecycle.rs",
-      "sha256": "9607bcfb26aaff1429580c0e280c3b1ce3777f809fc9ea811827302fa691337d",
+      "path": "tests-rs/test_hud_compact_render.rs",
+      "sha256": "ca800fe2303c57ff6f552b316289e7af4f56adef775e909c89b2b38ea9a33fc4",
+      "hasUpstreamOriginal": false
+    },
+    {
+      "path": "tests-rs/test_idle_attached_wakeups.rs",
+      "sha256": "4483e11d36b8ad41a15a29bee23b417308b50f38a3f420895b873b683059dfa7",
+      "hasUpstreamOriginal": false
+    },
+    {
+      "path": "tests-rs/test_idle_wait_deadline.rs",
+      "sha256": "5ae8dc45286694d5233182e48b5f75458fbdfffb0a6fffde6da9a6a814fa5858",
       "hasUpstreamOriginal": false
     }
   ],
   "validation": {
     "compactFocused": {
-      "passed": 25,
+      "passed": 78,
       "failed": 0,
-      "log": "cargo-compact-held-drag-green.log"
-    },
-    "normalFullUnit": {
-      "passed": 5128,
-      "failed": 8,
-      "ignored": 2,
-      "log": "cargo-normal-full-unit-tests.log"
-    },
-    "normalNeutralRerun": {
-      "recoveredDefaultWarmTests": 6,
-      "remainingUnchangedUpstreamCases": [
-        "pane::test_sync_output_gate::sync_gate_flood_inside_an_open_frame_stays_linear",
-        "pane::tests_issue474_unix_shells::bash_default_shell_gets_login_flag_and_chere"
+      "filters": [
+        "idle_wait_deadline",
+        "idle_attached_wakeups",
+        "hud_compact",
+        "keystroke_echo_window",
+        "frame_wake_escape",
+        "idle_dump_floor",
+        "client_read_timeout",
+        "issue275"
       ],
-      "log": "normal-failure-classification.log"
-    },
-    "normalStandaloneHelper": {
-      "passed": 11,
-      "failed": 0
-    },
-    "normalFinalFocused": {
-      "passed": 12,
-      "failed": 0,
-      "log": "cargo-normal-held-drag-focused-tests.log"
+      "log": "focused.log"
     }
   },
   "artifact": {
     "path": "<lab>\\target\\release\\psmux.exe",
-    "size": 7414784,
-    "sha256": "7bb642e5c36a7af4f0466a95a8d2d11e159885e953682748a2575c5a9afd1055",
+    "size": 7408128,
+    "sha256": "7ec27b75917a1665ab017078cf9154edbaaa3fad7b289c0e113c8fe2a16f0c1b",
     "imports": [
       "IMM32.dll",
       "bcryptprimitives.dll",
@@ -136,11 +148,20 @@
       "WINMM.dll",
       "WS2_32.dll"
     ],
-    "cleanPathVersion": "tmux 3.4.0\npsmux 3.4.0-hud-compact-v1 (20aa1d7)",
+    "cleanPathVersion": "tmux 3.4.0\npsmux 3.4.0-hud-compact-v2 (20aa1d7)",
     "cleanPathExitCode": 0,
     "statusOffReserveRows": 0,
     "liveDragResizesPty": true
   },
-  "releaseLog": "cargo-compact-held-drag-release.log",
-  "supersededArtifactSha256": "cdd99ffbb91e612dd95ec26d42e0ae784680a903c70a9fc000b1bf20dfd4abbe"
+  "releaseLog": "release-final.log",
+  "supersededArtifactSha256": "7bb642e5c36a7af4f0466a95a8d2d11e159885e953682748a2575c5a9afd1055",
+  "performanceBackports": [
+    "215a7eed4c661932285fe6948ef8e73721e7357d",
+    "f8c39504ed610173dfdcf2ce53e8bd074fc87bdd"
+  ],
+  "resourceCompiler": {
+    "windres": "GNU Binutils 2.47.20260726",
+    "gcc": "16.2.0",
+    "sha256": "5c06639b8bf6193ca641933ffab9b037ab1cd7a163d4aad8676082f2711c6eb8"
+  }
 }

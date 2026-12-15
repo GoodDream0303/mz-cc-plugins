@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "3.4.0-hud-compact-v1",
+  "version": "3.4.0-hud-compact-v2",
   "upstreamCommit": "20aa1d7254ee93f64dafa059ef89341d9767470a",
-  "sha256": "7bb642e5c36a7af4f0466a95a8d2d11e159885e953682748a2575c5a9afd1055",
-  "sourcePatch": "patches/psmux-3.4.0-hud-compact-v1.patch",
-  "sourcePatchSha256": "ee86aca1c968d388bddee08d1cd177de6b5f0ae0a12c1b06eae66dba40fcf5ea",
+  "sha256": "7ec27b75917a1665ab017078cf9154edbaaa3fad7b289c0e113c8fe2a16f0c1b",
+  "sourcePatch": "patches/psmux-3.4.0-hud-compact-v2.patch",
+  "sourcePatchSha256": "f127ea2a4391b27b2b44fff8d6ccc46c506a531e122bcd508659a104f69cc03e",
   "capabilities": {
     "stackedSeparatorRows": 0,
     "statusOffReserveRows": 0,
@@ -14,16 +14,10 @@
   },
   "validation": {
     "compactFocusedRust": {
-      "passed": 25,
-      "failed": 0
-    },
-    "normalFocusedRust": {
-      "passed": 12,
+      "passed": 78,
       "failed": 0
     },
     "cleanSystemPathVersionCheck": true,
-    "nativeProcessChecks": 8,
-    "nativeDesktopChecks": 4,
-    "actualPointerAcceptance": "passed-manual-fixture-movement-and-release"
+    "nativeProcessChecks": 15
   }
 }

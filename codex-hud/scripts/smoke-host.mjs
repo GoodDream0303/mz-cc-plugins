@@ -3,6 +3,7 @@
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import assert from 'node:assert/strict';import {randomUUID,createHash} from 'node:crypto';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {setTimeout as delay} from 'node:timers/promises';
 import {defaultConfig,set,saveConfig,loadConfig,preset} from '../dist/config.js';import {readHost} from '../dist/host-session.js';import {readLaunch,requestStop} from '../dist/runtime.js';
 import {verifyBackend} from '../dist/backend-version.js';
+import {PsmuxClient} from '../dist/psmux.js';
 const self=fileURLToPath(import.meta.url),product=path.resolve(path.dirname(self),'..');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 async function wait(check,message,ms=25000){const until=Date.now()+ms;do{const value=await check();if(value)return value;await delay(100);}while(Date.now()<until);throw Error(message);}
@@ -173,7 +174,13 @@ if(process.argv[2]==='--fixture'){
    command('A',['send-keys','-t',current.host.hudPane,'C-c']);
    await wait(()=>{const d=descriptor('A');assert.equal(d.state,'running','Ctrl+C closed the HUD');return d.heartbeat>heartbeat;},'HUD stopped updating after Ctrl+C');
    command('A',['send-keys','-t',current.host.hudPane,'q']);await wait(()=>descriptor('A').state==='exited','q did not close the HUD');
-   assert.equal(descriptor('B').state,'running');checks.push('Ctrl+C keeps the HUD alive and q closes only its own viewer');
+   assert.equal(descriptor('A').exitReason,'user-quit');
+   const {origin,owner}=current.host.proof;
+   const client=new PsmuxClient(origin);
+   await wait(()=>client.confirmsAbsent(current.host.hudPane,owner.pid),'q left the HUD pane behind');
+   assert.equal(readHost(current.host.recordFile).state,'running');
+   assert.equal(descriptor('B').state,'running');
+   checks.push('Ctrl+C keeps the HUD alive and q removes its pane while the source and neighbour stay open');
   }
   for(const role of ['A','B'])fs.writeFileSync(path.join(root,'stop-'+role),'stop');
   await wait(()=>['A','B'].every(role=>readHost(path.join(hostDir,roles.get(role).id+'.json')).state==='closed'),'Source wrappers did not close');

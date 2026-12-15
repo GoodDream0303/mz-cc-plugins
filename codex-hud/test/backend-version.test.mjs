@@ -18,6 +18,10 @@ test('compact backend requires both the distinct build marker and its pinned fil
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hud-backend-pin-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const file=path.join(root,'psmux.exe');fs.writeFileSync(file,'isolated artifact fixture');
  const pin={format:1,version:'3.4.0-hud-compact-v1',upstreamCommit:upstream,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')};
  assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v1 (20aa1d7)',pin).kind,'compact');
+ const v2={...pin,version:'3.4.0-hud-compact-v2'};
+ assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v2 (20aa1d7)',v2)?.kind,'compact');
+ assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v2 (20aa1d7)',pin),undefined);
+ assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v1 (20aa1d7)',v2),undefined);
  assert.equal(api.verifyBackend(file,'tmux 3.4.0\npsmux 3.4.0-hud-compact-v1 (20aa1d7)\n',pin)?.kind,'compact');
  assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v1 (wrong)',pin),undefined);
  assert.equal(api.verifyBackend(file,'psmux 3.4.0-hud-compact-v1 (20aa1d7)',{...pin,upstreamCommit:'wrong'}),undefined);
