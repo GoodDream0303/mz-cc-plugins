@@ -176,7 +176,7 @@ class Observer:
         raise RuntimeError("too many unrelated protocol messages")
 
     def initialize(self):
-        self.rpc("initialize", {"clientInfo": {"name": "ai_chat_scope", "version": "2.2.3"}})
+        self.rpc("initialize", {"clientInfo": {"name": "ai_chat_scope", "version": "2.3.0"}})
         self.transport.send_json({"method": "initialized", "params": {}})
 
     def read_threads(self):
@@ -236,7 +236,8 @@ class CodexLiveClient:
                 self._observer.initialize()
             rows = {}
             for thread in self._observer.read_threads():
-                if thread.get("threadSource") != "user" or thread.get("parentThreadId") is not None:
+                if (thread.get("ephemeral") is True or thread.get("threadSource") != "user"
+                        or thread.get("parentThreadId") is not None):
                     continue
                 snapshot = sanitize_thread(thread, time.monotonic_ns())
                 sid = snapshot["thread_id"]

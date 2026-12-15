@@ -204,6 +204,34 @@ class CodexSourceTests(unittest.TestCase):
         self.assertEqual(source.poll()[0].state, 'run')
         self.assertIn('authorization', source.poll()[0].capabilities)
 
+    def test_interrupt_waits_for_the_logged_turn_while_syncing(self):
+        from runtime_paths import publish_event, home_events_root
+        sid, path = self.session(1)
+        with path.open('a') as stream:
+            stream.write(' ' * 300000 + '{}\n')
+            stream.write(json.dumps({'type': 'event_msg', 'payload': {
+                'type': 'task_started', 'turn_id': 'new'}}) + '\n')
+        source = self.source()
+        source._runtime_dir = self.home / 'runtime'
+        self.addCleanup(source.close)
+        publish_event(home_events_root(source._runtime_dir, self.home),
+                      {'session_id': sid, 'hook_event_name': 'Interrupt', 'turn_id': 'new'})
+        self.assertEqual(source.poll()[0].freshness, 'syncing')
+        self.assertEqual(source.poll()[0].state, 'stby')
+
+    def test_disconnected_live_only_session_does_not_become_a_phantom_lock(self):
+        from unittest.mock import Mock
+        sid, path = self.session(1)
+        self.locks[sid] = 'released'
+        source = self.source()
+        self.addCleanup(source.close)
+        source.live = Mock(available=True, diagnostics=())
+        source.live.poll.return_value = {sid: {'state': 'attn', 'path': str(path)}}
+        self.assertEqual(source.poll()[0].state, 'attn')
+        self.locks[sid] = 'unavailable'
+        source.live.poll.return_value = {}
+        self.assertEqual(source.poll(), [])
+
     def test_unscoped_or_old_hook_cannot_clear_current_question(self):
         sid, _ = self.session(1, events=[
             {'type':'event_msg','payload':{'type':'task_started','turn_id':'turn-1'}},

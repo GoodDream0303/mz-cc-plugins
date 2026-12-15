@@ -47,6 +47,16 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(data['codex'],{'endpoint':'ws://127.0.0.1:4500','token_file':'C:/test/token'})
             self.assertEqual(data['x'],120)
 
+    def test_window_save_does_not_replace_a_damaged_configuration(self):
+        _, save = self.functions()
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / 'config.json'
+            for data in (b'{', b'[]', b' ' * 65537):
+                path.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    save(path, {'x': 12})
+                self.assertEqual(path.read_bytes(), data)
+
     def test_credentials_in_invalid_endpoint_are_not_persisted(self):
         _, save = self.functions()
         with tempfile.TemporaryDirectory(prefix='scope-config-test-') as raw:

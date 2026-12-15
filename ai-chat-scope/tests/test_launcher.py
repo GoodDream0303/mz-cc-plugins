@@ -44,7 +44,8 @@ class LauncherTests(unittest.TestCase):
         launcher=self.launcher()
         with tempfile.TemporaryDirectory(prefix='scope-launch-failure-') as raw:
             root=Path(raw)/'plugin';(root/'src').mkdir(parents=True)
-            (root/'src/scope.pyw').write_text("raise RuntimeError('fixture early import failure')\n")
+            (root/'src/scope.pyw').write_text(
+                "import time\ntime.sleep(.6)\nraise RuntimeError('fixture early import failure')\n")
             runtime=Path(raw)/'runtime'
             with patch.dict(os.environ, {'AI_CHAT_SCOPE_RUNTIME': str(runtime)}):
                 self.assertNotEqual(launcher.start_scope(root),0)

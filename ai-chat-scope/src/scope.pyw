@@ -16,7 +16,7 @@ AI Chat Scope (tkinter 轻量版)
 **安全约束:只读 Claude/Codex 会话、本地实时状态和已登记的终端标签位置；不枚举或打开其他进程。**
 (早期版本用 OpenProcess/Toolhelp 查后台 shell,疑似被 EDR 拦截并连带影响 MCP/Dashboard,已彻底移除)。
 用户右键某行「关闭」并确认后,一次性启动外部命令结束该会话:后台会话 `claude stop <jobId>`;
-交互会话起子进程 `scope.pyw --quit-session <pid>` 往其控制台注入 Ctrl+C 正常退出,未退出时再经用户确认
+交互会话起子进程核对身份后往其控制台注入 Ctrl+C 正常退出,未退出时再经用户确认
 `taskkill /F /PID <pid> /FI "IMAGENAME eq claude.exe"`。本程序(浮窗进程)仍不持有任何进程句柄。
 Codex 使用独立短命 helper 查询所选会话锁的唯一进程持有者,核对身份并经确认后结束该 CLI 进程;
 不归档或删除会话,不关闭共享 app-server。经授权的 SessionStart 短命 hook 另核对本次 CLI 身份;
@@ -244,7 +244,11 @@ class Scope:
         """mode: stop=后台会话 claude stop;quit=交互会话注入 Ctrl+C;kill=taskkill 强杀"""
         if row_action(ss) != "close" or mode not in ("stop", "quit", "kill"):
             return
-        if not registry_matches(self.claude_source.sessions_dir, ss["pid"], ss["id"]):
+        started = ss.get("started", 0)
+        job_id = ss.get("job_id") if mode == "stop" else None
+        if ((mode == "stop" and not job_id)
+                or not registry_matches(self.claude_source.sessions_dir, ss["pid"], ss["id"],
+                                        started=started, job_id=job_id)):
             self._kill_done.append((ss, "identity", [], False,
                 "会话已变化、退出或暂时无法核对，请刷新后重试。"))
             return
@@ -252,7 +256,7 @@ class Scope:
         if mode == "stop":
             cmd = [shutil.which("claude") or "claude", "stop", ss["job_id"]]
         elif mode == "quit":
-            cmd = [sys.executable, os.path.abspath(__file__), "--quit-session", pid]
+            cmd = [sys.executable, os.path.abspath(__file__), "--quit-session", pid, ss["id"], str(started)]
         else:
             cmd = ["taskkill", "/F", "/PID", pid, "/FI", "IMAGENAME eq claude.exe"]
         try:
@@ -383,6 +387,8 @@ class Scope:
                              close_fds=True, creationflags=0x00000008)
         except Exception:
             log_error("restart")
+            messagebox.showerror("AI Chat Scope", "无法启动新窗口，当前窗口将继续运行。", parent=self.root)
+            return
         self.root.after(150, self.root.destroy)
 
     def apply_scale(self):
@@ -413,8 +419,9 @@ class Scope:
                            "scale": round(self.s, 3), "opacity": round(self.opacity, 3),
                            "pinned": self.pinned})
             save_window_config(CONFIG_PATH, config)
-        except OSError:
-            pass
+            self.cfg.pop("codex", None)
+        except (OSError, ValueError, RecursionError):
+            log_error("save config")
 
     # ---- 轮询 ----
     def poll(self):
@@ -429,9 +436,9 @@ class Scope:
             sessions = self.sessions
             sig = (row_signature(sessions, self.diagnostics), self.W, round(self.s, 2))
             if sig != self._sig:
-                self._sig = sig
-                self.sessions = sessions
+                self.hide_tooltip()
                 self.draw()
+                self._sig = sig
             if self.pinned:
                 ensure_topmost(self.root.winfo_id())
         except Exception:
@@ -759,8 +766,8 @@ def configure_winapi():
     u.RedrawWindow.argtypes = [wt.HWND, ctypes.c_void_p, wt.HANDLE, wt.UINT]
 
 
-def quit_session_main(pid):
-    """`scope.pyw --quit-session <pid>`:挂到该交互会话的控制台,注入 3 次 Ctrl+C 按键,让 Claude Code
+def quit_session_main(pid, session_id, started):
+    """挂到该交互会话的控制台,最多注入 3 次 Ctrl+C 按键,让 Claude Code
     正常退出并恢复终端(直接发 CTRL_C_EVENT 信号它不理;taskkill 强杀会留下鼠标跟踪等终端模式)。
     独立子进程执行:挂接期间若该控制台被关,不会连带浮窗。"""
     from ctypes import wintypes as wt
@@ -792,6 +799,8 @@ def quit_session_main(pid):
         recs[i].Event = KEY(down, 1, 0x43, 0x2E, "\x03", 0x0008)  # 'C' + LEFT_CTRL_PRESSED
     n = wt.DWORD()
     for _ in range(3):   # 第 1 次清空输入/中断任务,后 2 次连按退出
+        if not registry_matches(SESSIONS_DIR, pid, session_id, started=started):
+            break
         k.WriteConsoleInputW(h, recs, 2, ctypes.byref(n))
         time.sleep(0.3)
     k.CloseHandle(h)
@@ -832,6 +841,9 @@ def main():
     if args.codex_endpoint:
         config["codex"] = {"endpoint": args.codex_endpoint, "token_file": args.codex_token_file}
     sources = create_sources(config)
+    if not args.codex_endpoint:
+        # Geometry changes must preserve any live settings edited since launch.
+        config.pop("codex", None)
     monitor = Monitor(sources)
     try:
         root = tk.Tk()
@@ -839,6 +851,12 @@ def main():
         root.title(WINDOW_TITLE)
         monitor.start()
         Scope(root, monitor, sources[0], config)
+        launch_id = os.environ.pop('AI_CHAT_SCOPE_LAUNCH_ID', '')
+        if re.fullmatch(r'\.startup-[a-zA-Z0-9_-]+', launch_id):
+            try:
+                (Path(RUNTIME_DIR) / launch_id / 'ready').touch(exist_ok=False)
+            except OSError:
+                log_error('startup acknowledgment')
         root.mainloop()
     finally:
         monitor.stop()
@@ -850,6 +868,6 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--quit-session":
-        sys.exit(quit_session_main(int(sys.argv[2])))
+    if len(sys.argv) == 5 and sys.argv[1] == "--quit-session":
+        sys.exit(quit_session_main(int(sys.argv[2]), sys.argv[3], float(sys.argv[4])))
     main()

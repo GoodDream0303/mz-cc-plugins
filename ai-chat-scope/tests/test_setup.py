@@ -110,6 +110,52 @@ class SetupTests(unittest.TestCase):
             with self.assertRaisesRegex(module.SetupError, '3.9'):
                 module.prepare_environment(PLUGIN, initialize=True)
 
+    def test_terminal_profile_preserves_existing_bytes_and_is_idempotent(self):
+        from terminal_profile import configure_terminal_profile
+
+        profile = self.base / 'PowerShell/profile.ps1'
+        profile.parent.mkdir()
+        before = bytes.fromhex('efbbbf') + b"# Existing PowerShell profile\r\n"
+        profile.write_bytes(before)
+        self.assertEqual(configure_terminal_profile(PLUGIN, profile), 'configured')
+        configured = profile.read_bytes()
+        self.assertTrue(configured.startswith(before))
+        self.assertIn(b'register-terminal-tab.ps1', configured)
+        self.assertEqual(configure_terminal_profile(PLUGIN, profile), 'already configured')
+        self.assertEqual(profile.read_bytes(), configured)
+
+    def test_terminal_profile_keeps_an_existing_manual_registration(self):
+        from terminal_profile import configure_terminal_profile
+
+        profile = self.base / 'profile.ps1'
+        original = b"& 'D:/existing/scripts/register-terminal-tab.ps1'\n"
+        profile.write_bytes(original)
+        self.assertEqual(configure_terminal_profile(PLUGIN, profile), 'manual registration kept')
+        self.assertEqual(profile.read_bytes(), original)
+
+    def test_terminal_profile_follows_new_installed_versions(self):
+        from terminal_profile import configure_terminal_profile
+
+        shell = shutil.which('pwsh.exe')
+        if not shell:
+            self.skipTest('PowerShell 7 is unavailable')
+        cache = self.base / "mz-cc-plugins/ai-chat-scope"
+        def add_version(name):
+            script = cache / name / 'scripts/register-terminal-tab.ps1'
+            script.parent.mkdir(parents=True)
+            script.write_text("Write-Output '" + name + "'\n", encoding='utf-8')
+
+        add_version('2.2.3')
+        profile = self.base / 'profile.ps1'
+        configure_terminal_profile(cache / '2.2.3', profile)
+        add_version('2.10.0')
+        (cache / '2.99.0').mkdir()
+        with patch.dict(os.environ, {'WT_SESSION': '11111111-1111-4111-8111-111111111111'}):
+            result = subprocess.run([shell, '-NoProfile', '-NonInteractive', '-File', str(profile)],
+                                    capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertEqual(result.stdout.strip(), b'2.10.0')
+
 
 class ClaudeHomeTests(unittest.TestCase):
     def test_custom_claude_home_is_used_by_monitor(self):
@@ -205,6 +251,36 @@ class BootstrapTests(unittest.TestCase):
     def test_check_mode_does_not_initialize_config(self):
         result = self.run_bootstrap('-Check')
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertFalse((self.base / 'runtime/config.json').exists())
+
+    def test_powershell_7_setup_can_enable_terminal_ordering_explicitly(self):
+        shell = shutil.which('pwsh.exe')
+        if not shell:
+            self.skipTest('PowerShell 7 is unavailable')
+        profile = self.base / 'PowerShell/Microsoft.PowerShell_profile.ps1'
+        entry = self.plugin / 'scripts/scope.ps1'
+        fixture = self.base / 'setup-fixture.ps1'
+        fixture.write_text(
+            'param($ScopeEntry, $IsolatedProfile, [switch]$Enable)\n'
+            '$PROFILE = [pscustomobject]@{CurrentUserCurrentHost = $IsolatedProfile}\n'
+            '& $ScopeEntry -Setup -EnableTerminalTabs:$Enable\n'
+            'exit $LASTEXITCODE\n', encoding='utf-8')
+        command = [shell, '-NoProfile', '-NonInteractive', '-File', str(fixture), str(entry), str(profile)]
+        normal = subprocess.run(command, env=self.environment, capture_output=True, timeout=30)
+        self.assertEqual(normal.returncode, 0, (normal.stdout, normal.stderr))
+        self.assertFalse(profile.exists())
+        result = subprocess.run(command + ['-Enable'], env=self.environment,
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertTrue((self.base / 'runtime/config.json').exists())
+        text = profile.read_text(encoding='utf-8')
+        self.assertIn("market plugin ''", text)
+        self.assertIn('register-terminal-tab.ps1', text)
+
+    def test_windows_powershell_rejects_opt_in_before_initialization(self):
+        result = self.run_bootstrap('-Setup', '-EnableTerminalTabs')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'PowerShell 7', result.stderr)
         self.assertFalse((self.base / 'runtime/config.json').exists())
 
     def test_setup_and_check_work_with_non_chinese_output_encoding(self):

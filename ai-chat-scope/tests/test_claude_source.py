@@ -38,6 +38,19 @@ class ClaudeSourceTests(unittest.TestCase):
         bg.unlink()
         self.assertEqual([s.pid for s in source.poll()], [1])
 
+    def test_incomplete_background_registry_never_offers_interactive_close(self):
+        self.write_session(1, kind='bg')
+        self.assertNotIn('close', self.source().poll()[0].capabilities)
+
+    def test_removed_registry_does_not_reappear_on_partial_pid_reuse(self):
+        source = self.source()
+        path = self.write_session(1)
+        self.assertEqual(len(source.poll()), 1)
+        path.unlink()
+        self.assertEqual(source.poll(), [])
+        path.write_text('{')
+        self.assertEqual(source.poll(), [])
+
     def test_waiting_overrides_background(self):
         source = self.source()
         self.write_session(2, kind="bg", jobId="job", status="waiting")

@@ -1,6 +1,8 @@
 # AI Chat Scope
 
-Windows 上的轻量置顶悬浮窗，在一个列表里查看多个 **Claude Code 与 Codex CLI** 会话。版本 2.2.3，由 claude-scope 更名。
+Windows 上的轻量置顶悬浮窗，在一个列表里查看多个 **Claude Code 与 Codex CLI** 会话。版本 2.3.0，由 claude-scope 更名。
+
+2.3.0 新增 PowerShell 7 的可选标签登记配置。登记时优先查找当前控制台所属的 Terminal 窗口，日志同步期间保留已核对的标签位置。修复中断状态遗漏、旧会话残留和启动误报，关闭前再次核对会话身份。
 
 2.2.3 在浮窗标题显示工具版本，并支持按 Windows Terminal 中已登记标签的实际位置排列 Codex 会话。
 
@@ -71,19 +73,21 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '<实际
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '<实际插件根>\scripts\scope.ps1'
 ```
 
-同一运行目录仅保留一个实例。重复启动保留现有窗口；启动器成功表示请求已发出，不代表新建了另一个窗口。Codex hook 需要用户在宿主中审阅并信任，不自动获信任，也不自动拉起浮窗。
+同一运行目录仅保留一个实例。启动器等待新窗口初始化，重复启动时复用现有实例。若 10 秒内未能确认启动，请检查运行目录的 `startup.log` 和 `error.log`。Codex hook 需要用户在宿主中审阅并信任。
 
 ## 按 Windows Terminal 标签顺序排列 Codex 会话
 
-在 Windows Terminal 的 PowerShell 启动配置 `$PROFILE` 中加入以下一行，路径使用当前插件或源码的位置。
+安装后先运行基础 `-Setup`。如需标签排序，使用当前正式安装目录，在 PowerShell 7 显式启用：
 
 ```powershell
-& '<实际插件根>\scripts\register-terminal-tab.ps1'
+pwsh.exe -NoProfile -NonInteractive -File '<实际插件根>\scripts\scope.ps1' -Setup -EnableTerminalTabs
 ```
 
-此后在 Windows Terminal 点 `+` 打开 PowerShell，然后直接运行 `codex`。PowerShell 启动时会用短编号登记标签，Codex 可以继续更新标签标题。当前聊天首轮消息触发已信任的 SessionStart hook 后，Scope 依据同一窗口内标签实际的从左到右顺序排列已登记会话。
+这一选项在当前用户的 PowerShell 7 ConsoleHost `$PROFILE` 中登记一次。已有的手工登记会保留。正式缓存中的版本更新后，自动配置的登记会使用该缓存中新版的登记脚本。
 
-适用于每个标签运行一个独立 Codex CLI 的场景。登记失败、标签位置不可读或会话绑定有歧义时，相关行依照启动时间显示。多个 Terminal 窗口按各自的标签位置排序。已打开的 PowerShell 如需登记，可在该标签运行上面一行，再启动 Codex。
+在 Windows Terminal 点 `+` 打开 PowerShell，或在现有标签回到 PowerShell 提示符后输入 `pwsh`。如需确认登记，可运行 `[bool]$env:AI_CHAT_SCOPE_TERMINAL_TAB`。随后直接运行 `codex` 或 `codex resume`，在 `/hooks` 中审阅并信任新版 hook，再发送一条消息。已运行的 CLI 可以保存工作后正常重开或恢复，以继承登记。
+
+同一窗口至少有两个绑定成功的 Codex 会话时，Scope 按标签实际从左到右排列这些会话。登记失败、位置不可读或绑定有歧义时，相关行依照启动时间显示。适用于每个标签运行一个独立 Codex CLI 的场景。普通 `-Setup` 提供基础监视，标签排序可按需启用。
 
 ## 新环境初始化与故障排查
 

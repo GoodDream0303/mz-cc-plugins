@@ -88,6 +88,8 @@ def _automation():
 def _user32():
     api = ct.WinDLL("user32")
     api.GetForegroundWindow.restype = wt.HWND
+    api.GetWindow.argtypes = [wt.HWND, wt.UINT]
+    api.GetWindow.restype = wt.HWND
     api.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ct.c_int]
     return api
 
@@ -187,10 +189,15 @@ def register_tab(marker):
         return None
     api = _user32()
     try:
+        kernel = ct.WinDLL("kernel32")
+        kernel.GetConsoleWindow.restype = wt.HWND
+        console = kernel.GetConsoleWindow()
         with _automation() as automation:
             deadline = time.monotonic() + .6
             while time.monotonic() < deadline:
-                window = api.GetForegroundWindow()
+                # A new tab may finish loading after focus has moved elsewhere.
+                owner = api.GetWindow(console, 4) if console else None  # GW_OWNER
+                window = owner if _is_terminal(api, owner) else api.GetForegroundWindow()
                 if _is_terminal(api, window):
                     items = _tab_items(automation, window, names=True)
                     matches = [tab for tab, x, name in items if name.endswith(marker)]

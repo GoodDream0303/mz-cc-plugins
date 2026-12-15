@@ -37,7 +37,7 @@ def _valid_session(data):
     return data.get('spare') is None or type(data['spare']) is bool
 
 
-def registry_matches(directory, pid, session_id):
+def registry_matches(directory, pid, session_id, *, started, job_id=None):
     """Validate the selected identity immediately before a close operation."""
     if type(pid) is not int or not 0 < pid < 2**32 or not _identifier(session_id):
         return False
@@ -47,8 +47,13 @@ def registry_matches(directory, pid, session_id):
         if len(raw) > 65536:
             return False
         current = json.loads(raw)
-        return (isinstance(current, dict) and type(current.get('pid')) is int
-                and current['pid'] == pid and current.get('sessionId') == session_id)
+        if (not _valid_session(current) or current.get('spare') or current.get('parkedJobId')
+                or current['pid'] != pid or current.get('sessionId') != session_id
+                or _started_seconds(current.get('startedAt')) != started):
+            return False
+        if job_id:
+            return current.get('kind') == 'bg' and current.get('jobId') == job_id
+        return current.get('kind') != 'bg'
     except (OSError, ValueError, UnicodeError):
         return False
 
@@ -125,16 +130,18 @@ class ClaudeSource:
         result = []
         for row in self.read_sessions():
             pid = row.get("pid")
-            valid_pid = isinstance(pid, int) and not isinstance(pid, bool) and pid > 0
+            stale = str(pid) + '.json' in self._bad_registry
+            can_close = (row['verified_id'] and not stale
+                         and (row.get('kind') != 'bg' or row.get('job_id')))
             started = row.get("started", 0)
             started = float(started) if isinstance(started, (int, float)) else 0.0
             result.append(SessionSnapshot(
                 provider="claude", session_id=row["id"], cwd=row["cwd"],
                 title=row["label"], state=row["state"], started_at=started,
                 state_detail={"attn":"等待授权或回答", "bg":"后台会话", "run":"执行中", "stby":"待机"}[row["state"]],
-                pid=pid if valid_pid else None,
-                capabilities=("close",) if valid_pid and row.get('verified_id') else (),
-                freshness='stale' if str(pid) + '.json' in self._bad_registry else 'fresh',
+                pid=pid,
+                capabilities=("close",) if can_close else (),
+                freshness='stale' if stale else 'fresh',
                 kind=row.get("kind"), job_id=row.get("job_id"), bg_info=row.get("bg_info")))
         if self._bad_registry:
             self.diagnostics += ("Claude：部分会话信息暂不可读",)
@@ -219,7 +226,7 @@ class ClaudeSource:
                     jobs[sid] = {'name': name[:200] if isinstance(name, str) else '',
                                  'state': state, 'tempo': tempo[:32] if isinstance(tempo, str) else ''}
             except (OSError, ValueError):
-                pass
+                self._bad_jobs = True
         return jobs
 
     def read_sessions(self):
@@ -229,7 +236,12 @@ class ClaudeSource:
         try:
             files = os.listdir(self.sessions_dir)
         except OSError:
+            if Path(self.sessions_dir).is_dir():
+                raise
+            self._session_cache.clear()
             return out
+        for removed in self._session_cache.keys() - set(files):
+            del self._session_cache[removed]
         entries = []
         for fn in files:
             if not fn.endswith('.json'):
@@ -237,7 +249,7 @@ class ClaudeSource:
             try:
                 with open(os.path.join(self.sessions_dir, fn), 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                if not _valid_session(data):
+                if not _valid_session(data) or fn != str(data['pid']) + '.json':
                     raise ValueError('invalid registry shape')
                 self._session_cache[fn] = data
             except (OSError, ValueError):
@@ -283,7 +295,13 @@ class ClaudeSource:
                 state = 'stby'
             else:
                 state = 'run'
-            out.append({'id': sid, 'pid': data.get('pid') or 0, 'cwd': data.get('cwd') or '', 'name': data.get('name') or '', 'name_src': data.get('nameSource'), 'state': state, 'bg_info': bg_info, 'kind': kind, 'job_id': data.get('jobId'), 'started': _started_seconds(data.get('startedAt')), 'label': '', 'verified_id': _identifier(data.get('sessionId'))})
+            out.append({
+                'id': sid, 'pid': data['pid'], 'cwd': data.get('cwd') or '',
+                'name': data.get('name') or '', 'name_src': data.get('nameSource'),
+                'state': state, 'bg_info': bg_info, 'kind': kind, 'job_id': data.get('jobId'),
+                'started': _started_seconds(data.get('startedAt')), 'label': '',
+                'verified_id': _identifier(data.get('sessionId')) and not data.get('parkedJobId'),
+            })
         self._killed.intersection_update(present)
         assign_labels(out)
         for s in out:

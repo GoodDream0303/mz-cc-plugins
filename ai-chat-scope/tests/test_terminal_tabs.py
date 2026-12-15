@@ -24,6 +24,28 @@ class TerminalTabTests(unittest.TestCase):
         with _automation() as client:
             self.assertTrue(client)
 
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows Terminal registration')
+    @patch('terminal_tabs._automation')
+    @patch('terminal_tabs.ct.WinDLL')
+    @patch('terminal_tabs._user32')
+    def test_register_tab_uses_console_owner_before_foreground_window(self, user32, dll, automation):
+        from terminal_tabs import register_tab
+
+        marker = '[ACS:1234abcd]'
+        api = user32.return_value
+        api.GetForegroundWindow.return_value = 150
+        dll.return_value.GetConsoleWindow.return_value = 99
+
+        def tab_items(client, window, *, names):
+            return [((window, (42, 10)), 5, 'pwsh ' + marker)]
+
+        with patch('terminal_tabs._is_terminal', side_effect=lambda api, hwnd: hwnd in (120, 150)), \
+                patch('terminal_tabs._tab_items', tab_items):
+            for owner, expected in ((120, 120), (None, 150), (88, 150)):
+                with self.subTest(owner=owner):
+                    api.GetWindow.return_value = owner
+                    self.assertEqual(register_tab(marker), f'{expected},42,10')
+
     def test_reorders_bound_rows_using_positions_within_each_window(self):
         from monitor import order_by_terminal
 

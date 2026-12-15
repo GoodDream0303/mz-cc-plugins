@@ -87,8 +87,9 @@ def publish_event(root, event):
         temporary.replace(path)
     finally:
         _remove_event_file(temporary, root)
-    for old in sorted(folder.glob("*.json"))[:-128]:
-        if EVENT_NAME.fullmatch(old.name) and _inside(old, root):
+    events = sorted(item for item in folder.glob("*.json") if EVENT_NAME.fullmatch(item.name))
+    for old in events[:-128]:
+        if _inside(old, root):
             try:
                 _remove_event_file(old, root)
             except FileNotFoundError:
@@ -114,24 +115,33 @@ def consume_events(root, sid):
             _plain_directory(folder)
             with path.open("rb") as stream:
                 raw = stream.read(65537)
-            if len(raw) <= 65536:
-                event = json.loads(raw)
-                if (isinstance(event, dict) and event.get("session_id") == sid
-                        and event.get("hook_event_name") in HOOK_NAMES):
-                    events.append(event)
+            try:
+                event = json.loads(raw) if len(raw) <= 65536 else None
+            except (ValueError, RecursionError):
+                event = None
+            if (isinstance(event, dict) and event.get("session_id") == sid
+                    and isinstance(event.get("hook_event_name"), str)
+                    and event["hook_event_name"] in HOOK_NAMES):
+                events.append(event)
             _remove_event_file(path, root)
         except (OSError, ValueError):
             continue
     return events
 
 
+def read_config(path):
+    with Path(path).open("r", encoding="utf-8-sig") as source:
+        raw = source.read(65537)
+    value = json.loads(raw) if len(raw) <= 65536 else None
+    if not isinstance(value, dict):
+        raise ValueError("Invalid AI Chat Scope configuration")
+    return value
+
+
 def _config_data(path):
     try:
-        with Path(path).open("r", encoding="utf-8-sig") as source:
-            raw = source.read(65537)
-        value = json.loads(raw) if len(raw) <= 65536 else {}
-        return value if isinstance(value, dict) else {}
-    except (OSError, ValueError, UnicodeError):
+        return read_config(path)
+    except (OSError, ValueError, RecursionError):
         return {}
 
 
@@ -179,7 +189,10 @@ def load_window_config(new_path, legacy_path):
 
 def save_window_config(path, config):
     path = Path(path)
-    previous = _config_data(path)
+    try:
+        previous = read_config(path)
+    except FileNotFoundError:
+        previous = {}
     previous.update(config)
     clean = _window_fields(previous)
     path.parent.mkdir(parents=True, exist_ok=True)

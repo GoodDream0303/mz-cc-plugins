@@ -93,14 +93,17 @@ def _read_start(runtime, home, sid, recording):
     return record
 
 
-def session_selection(runtime, home, recordings):
+def session_selection(runtime, home, recordings, *, syncing=()):
     visible, groups = set(recordings), {}
     tabs = {}
     for sid, recording in recordings.items():
         record = _read_start(runtime, home, sid, recording)
         if record is not None:
-            owner = record['owner']
-            groups.setdefault((owner['pid'],owner['started']), []).append((record['observed_ns'],sid))
+            # A tab can be identified before replay finishes, but only a complete
+            # recording may displace another session belonging to this CLI.
+            if sid not in syncing:
+                owner = record['owner']
+                groups.setdefault((owner['pid'], owner['started']), []).append((record['observed_ns'], sid))
             tab = parse_tab(record.get('terminal_tab'))
             if tab is not None:
                 tabs[sid] = tab

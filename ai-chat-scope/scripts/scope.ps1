@@ -1,5 +1,6 @@
 param(
     [switch]$Setup,
+    [switch]$EnableTerminalTabs,
     [switch]$Check,
     [switch]$Hook,
     [string]$CodexEndpoint,
@@ -8,6 +9,11 @@ param(
 
 # ASCII source keeps Windows PowerShell 5.1 compatible with UTF-8 without BOM.
 $ErrorActionPreference = 'Stop'
+if ($EnableTerminalTabs -and (-not $Setup -or $Check -or $Hook -or
+        $PSVersionTable.PSVersion.Major -lt 7 -or $Host.Name -ne 'ConsoleHost')) {
+    [Console]::Error.WriteLine('Run -Setup -EnableTerminalTabs in the PowerShell 7 console (pwsh.exe).')
+    exit 2
+}
 if ($Hook -and -not ($env:PLUGIN_ROOT -or $env:CLAUDE_PLUGIN_ROOT)) {
     '{}'
     exit 0
@@ -52,6 +58,7 @@ try {
     }
     $scopeArguments = @('-B', (Join-Path $PSScriptRoot 'start_scope.py'))
     if ($Setup) { $scopeArguments += '--setup' }
+    if ($EnableTerminalTabs) { $scopeArguments += @('--terminal-profile', $PROFILE.CurrentUserCurrentHost) }
     if ($Check) { $scopeArguments += '--check' }
     if ($CodexEndpoint) { $scopeArguments += @('--codex-endpoint', $CodexEndpoint) }
     if ($CodexTokenFile) { $scopeArguments += @('--codex-token-file', $CodexTokenFile) }

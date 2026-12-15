@@ -148,6 +148,9 @@ def close_session(home, sid, expected, system=None):
         if _cli_identity(process) != expected or _owner(system, _lock_path(home, sid)) != pid:
             raise ValueError('会话进程身份或锁持有者已变化，已取消关闭。')
         _ensure_only_session(system, path, pid)
+        # Scanning other locks can take time, especially with several CLIs.
+        if _owner(system, _lock_path(home, sid)) != pid:
+            raise ValueError('核对期间所选会话锁持有者已变化，已取消关闭。')
         # Terminate this checked process object, never a later lookup by PID.
         process.terminate()
         if not process.wait() or system.held(path):

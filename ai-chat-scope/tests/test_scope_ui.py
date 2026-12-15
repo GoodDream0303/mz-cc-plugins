@@ -162,6 +162,25 @@ class UiBoundaryTests(unittest.TestCase):
                         scope._run_kill(row,mode)
                         run.assert_not_called()
 
+    def test_claude_close_cancels_changed_job_or_incarnation(self):
+        module = self.scope_module()
+        scope = module.Scope.__new__(module.Scope)
+        scope._kill_done = []
+        row = {'provider': 'claude', 'id': 'same', 'pid': 123, 'started': 42,
+               'kind': 'bg', 'job_id': 'first', 'capabilities': ('close',)}
+        with tempfile.TemporaryDirectory() as raw, patch.object(module.subprocess, 'run') as run:
+            scope.claude_source = SimpleNamespace(sessions_dir=raw)
+            current = {'pid': 123, 'sessionId': 'same', 'startedAt': 42, 'kind': 'bg', 'jobId': 'first'}
+            for change in ({'jobId': 'other'}, {'startedAt': 50}, {'spare': True}, {'kind': 'interactive'}):
+                with self.subTest(change=change):
+                    (Path(raw) / '123.json').write_text(json.dumps({**current, **change}))
+                    scope._run_kill(row, 'stop')
+                    run.assert_not_called()
+            (Path(raw) / '123.json').write_text(json.dumps(current))
+            run.return_value = subprocess.CompletedProcess([], 0, '', '')
+            scope._run_kill(row, 'stop')
+            self.assertEqual(run.call_args.args[0][1:], ['stop', 'first'])
+
     def test_matching_claude_identity_still_uses_filtered_kill_command(self):
         module=self.scope_module();scope=module.Scope.__new__(module.Scope);scope._kill_done=[]
         row={'provider':'claude','id':'same-session','pid':123,'label':'Same','capabilities':('close',)}

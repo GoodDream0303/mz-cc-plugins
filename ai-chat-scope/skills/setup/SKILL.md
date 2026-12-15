@@ -22,3 +22,15 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '<插件
 初始化成功后，用户可调用 `$ai-chat-scope:scope-show`（Codex）或 `/ai-chat-scope:scope-show`（Claude）。也可用同一条 PowerShell 命令去掉 `-Setup` 启动。用户仅要求初始化时，到此结束；用户同时要求打开浮窗时，再执行启动命令，不关闭现有窗口或 CLI。
 
 基础监视可直接使用。完整 Codex 授权/同步问答提示需用户按 [README](../../README.md) 配置 CLI 专用实时服务；不自行启动服务或创建令牌。Codex hook 由用户在 `/hooks` 审阅并信任，安装成功不代表已批准 hook。令牌内容不得进入对话、命令或配置。
+
+## 可选的 Windows Terminal 标签排序
+
+用户明确要求启用排序或确认允许写入 PowerShell 配置时，使用同一个实际插件根在 PowerShell 7 执行：
+
+```powershell
+pwsh.exe -NoProfile -NonInteractive -File '<插件根>\scripts\scope.ps1' -Setup -EnableTerminalTabs
+```
+
+该选项只配置当前用户的 PowerShell 7 ConsoleHost profile，并保留已有的其它内容和手工登记。正式版本缓存里的登记会跟随该缓存中的可用新版。只要求普通初始化时执行基础 `-Setup`。PowerShell 7 不可用时，基础浮窗仍可使用。
+
+脚本回报 `configured` 或 `already configured` 后，在 Windows Terminal 新开 PowerShell 标签，或回到现有标签的 PowerShell 提示符输入 `pwsh`。用 `[bool]$env:AI_CHAT_SCOPE_TERMINAL_TAB` 查看是否已登记，再启动或恢复 Codex。让用户在 `/hooks` 审阅新版 hook，并在会话发一条消息以触发绑定。用同一窗口内至少两个已绑定的 Codex 会话验证其左右顺序。已经运行的 CLI 要在准备好保留工作后正常重开或恢复；等待用户操作时，明确报告实际排序验收待完成。

@@ -85,6 +85,19 @@ class HookTests(unittest.TestCase):
             self.assertEqual(json.loads(out.getvalue()), {})
             self.assertEqual(root.read_bytes(), b'keep')
 
+    def test_corrupt_event_does_not_block_later_interrupt_or_remove_lifecycle(self):
+        _, paths = self.modules()
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            path = paths.publish_event(root, {'session_id': SID, 'hook_event_name': 'Stop'})
+            path.write_text(json.dumps({'session_id': SID, 'hook_event_name': []}))
+            marker = path.parent / 'lifecycle.json'
+            marker.write_text('{}')
+            paths.publish_event(root, {'session_id': SID, 'hook_event_name': 'Interrupt'})
+            events = paths.consume_events(root, SID)
+            self.assertEqual([event['hook_event_name'] for event in events], ['Interrupt'])
+            self.assertEqual(list(path.parent.iterdir()), [marker])
+
     def test_publication_retains_a_bounded_recent_history(self):
         _, paths = self.modules()
         with tempfile.TemporaryDirectory(prefix='scope-hook-test-') as raw:

@@ -14,6 +14,9 @@ A, B, C = [str(uuid.UUID(int=number)) for number in (1, 2, 3)]
 
 class LifecycleTests(unittest.TestCase):
     def setUp(self):
+        tab_env = patch.dict('os.environ', AI_CHAT_SCOPE_TERMINAL_TAB='')
+        tab_env.start()
+        self.addCleanup(tab_env.stop)
         temporary = tempfile.TemporaryDirectory(prefix='scope-lifecycle-')
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
@@ -80,6 +83,26 @@ class LifecycleTests(unittest.TestCase):
                     'hook_event_name':'SessionStart','session_id':A,'source':'resume',
                     'transcript_path':str(self.paths[A])})
         self.assertEqual(self.visible({A:self.paths[A], B:self.paths[B]}),{A,B})
+
+    def test_syncing_session_keeps_tab_but_cannot_hide_previous_session(self):
+        from codex_source import CodexSource
+        locks = self.home / 'thread-writer-locks'
+        locks.mkdir()
+        for sid in (A, B):
+            (locks / (sid + '.lock')).touch()
+        self.start(A, 10)
+        with patch.dict('os.environ', WT_SESSION='test', AI_CHAT_SCOPE_TERMINAL_SESSION='test',
+                        AI_CHAT_SCOPE_TERMINAL_TAB='120,42,10'):
+            self.start(B, 20, source='clear')
+        with self.paths[B].open('ab') as stream:
+            stream.write(b' ' * 300000 + b'{}\n')
+        source = CodexSource(self.home, lock_probe=lambda path: 'held', runtime_dir=self.runtime)
+        self.addCleanup(source.close)
+        rows = source.poll()
+        self.assertEqual([row.session_id for row in rows], [A, B])
+        self.assertEqual(rows[1].freshness, 'syncing')
+        self.assertEqual(rows[1].terminal_tab, (120, (42, 10)))
+        self.assertEqual([row.session_id for row in source.poll()], [B])
 
     def test_running_and_waiting_root_rows_remain_visible(self):
         from codex_source import CodexSource

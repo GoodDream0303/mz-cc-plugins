@@ -64,7 +64,7 @@ class JsonlReader:
                     continue
                 try:
                     value = json.loads(line)
-                except (ValueError, UnicodeError):
+                except (ValueError, RecursionError):
                     continue
                 if isinstance(value, dict):
                     result.append(value)

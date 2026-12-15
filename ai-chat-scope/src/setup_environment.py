@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from runtime_paths import runtime_root, claude_home, load_window_config
+from runtime_paths import runtime_root, claude_home, load_window_config, read_config
 
 
 class SetupError(RuntimeError):
@@ -30,11 +30,8 @@ def _check_tk():
 
 def _validate_config(path):
     try:
-        with path.open('r', encoding='utf-8-sig') as stream:
-            raw = stream.read(65537)
-        if len(raw) > 65536 or not isinstance(json.loads(raw), dict):
-            raise ValueError('invalid config')
-    except (OSError, ValueError, UnicodeError) as error:
+        read_config(path)
+    except (OSError, ValueError, RecursionError) as error:
         raise SetupError('Invalid or unreadable config.json. Back up and repair this file: ' + str(path)) from error
 
 
@@ -63,12 +60,20 @@ def prepare_environment(plugin_root, initialize=False):
             _validate_config(config)
         elif initialize:
             data = load_window_config(config, legacy)
+            temporary = None
             try:
-                with config.open('x', encoding='utf-8', newline='\n') as stream:
+                with tempfile.NamedTemporaryFile('w', dir=root, prefix='.scope-config-',
+                                                 encoding='utf-8', newline='\n', delete=False) as stream:
+                    temporary = Path(stream.name)
                     json.dump(data, stream, ensure_ascii=False, allow_nan=False, indent=2)
                     stream.write('\n')
+                # Windows rename publishes the complete file and refuses to overwrite a concurrent setup.
+                temporary.rename(config)
             except FileExistsError:
                 _validate_config(config)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
     except OSError as error:
         raise SetupError('The runtime directory is unavailable or not writable. Check permissions: ' + str(root)) from error
     claude = claude_home()

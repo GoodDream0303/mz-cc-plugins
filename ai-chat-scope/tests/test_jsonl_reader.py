@@ -46,6 +46,10 @@ class JsonlTests(unittest.TestCase):
                 break
         self.assertEqual(result, [{"n": 2}])
 
+    def test_deeply_nested_invalid_record_cannot_drop_later_events(self):
+        self.path.write_bytes(b'[' * 30000 + b']' * 30000 + b'\n{"n":2}\n')
+        self.assertEqual(self.reader().read(), [{'n': 2}])
+
     def test_truncate_and_same_length_rewrite_reset_generation(self):
         self.path.write_bytes(b'{"n":1}\n')
         reader = self.reader()

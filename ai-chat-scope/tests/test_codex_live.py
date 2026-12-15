@@ -42,6 +42,22 @@ class LiveTests(unittest.TestCase):
             self.assertNotIn('SECRET', repr(rows))
             self.assertEqual([r['method'] for r in wire.sent], ['initialize','initialized','thread/loaded/list','thread/read','thread/read'])
 
+    def test_only_explicitly_ephemeral_threads_are_ignored(self):
+        with tempfile.TemporaryDirectory() as raw:
+            token = Path(raw) / 'token'
+            token.write_text('A' * 64)
+            for value in (True, False, None, 'true'):
+                with self.subTest(value=value):
+                    wire = Wire()
+                    replies = list(wire.replies)
+                    replies[2]['result']['thread']['ephemeral'] = value
+                    wire.replies = iter(replies)
+                    client = self.client_type()('ws://127.0.0.1:12345', token,
+                                                transport_factory=lambda endpoint, secret: wire)
+                    self.assertEqual(SID in client.poll(), value is not True)
+                    self.assertTrue(client.available)
+                    client.close()
+
     def test_connection_failure_is_explicit_and_does_not_expose_credentials(self):
         Client = self.client_type()
         with tempfile.TemporaryDirectory(prefix='scope-live-test-') as raw:

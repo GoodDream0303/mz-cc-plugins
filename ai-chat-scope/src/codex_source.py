@@ -94,7 +94,7 @@ class CodexSource:
             elif state == "unavailable":
                 notes.add("Codex：部分会话锁无法读取")
 
-    def _paths_step(self):
+    def _paths_step(self, active):
         root = self.home / "sessions"
         if not root.is_dir() or not safe_path(root, self.home):
             return
@@ -103,7 +103,7 @@ class CodexSource:
             if time.monotonic() < self._scan_due:
                 return
             preferred = []
-            for sid in self._active:
+            for sid in active:
                 identity = uuid.UUID(sid)
                 if identity.version == 7:
                     try:
@@ -145,7 +145,7 @@ class CodexSource:
                 self._scan_dirs.append(path)
             else:
                 match = ROLLOUT.fullmatch(entry.name)
-                if match and match[1].lower() in self._active:
+                if match and match[1].lower() in active:
                     sid = match[1].lower()
                     previous = self._paths.get(sid)
                     if previous is None or (previous != path and self._recording_rank(path, sid) > self._recording_rank(previous, sid)):
@@ -181,7 +181,7 @@ class CodexSource:
             ordinal = self._path_ordinals[path][1]
             match = ROLLOUT.fullmatch(path.name)
             return (ordinal, bool(match and match[2]), info.st_mtime_ns, path.name)
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, RecursionError):
             return (-1, 0, 0, "")
 
     def _session_path(self, path):
@@ -215,14 +215,15 @@ class CodexSource:
         if self.live is not None:
             notes.update(self.live.diagnostics)
         self._locks(notes)
+        active = self._active.copy()
         if live_available:
-            self._active.update(sid for sid in live_rows if re.fullmatch(UUID_PATTERN, sid, re.I))
+            active.update(sid for sid in live_rows if re.fullmatch(UUID_PATTERN, sid, re.I))
         for sid, row in live_rows.items():
             path = row.get("path")
-            if (sid in self._active and isinstance(path, str)
+            if (live_available and sid in active and isinstance(path, str)
                     and self._session_path(Path(path))):
                 self._paths[sid] = Path(path)
-        self._paths_step()
+        self._paths_step(active)
         if safe_path(self._title_reader.path, self.home):
             try:
                 title_records = self._title_reader.read()
@@ -237,12 +238,12 @@ class CodexSource:
                     self._titles.pop(next(iter(self._titles)))
             except OSError:
                 pass
-        for sid in set(self._readers) - self._active:
+        for sid in self._paths.keys() - active:
             self._readers.pop(sid, None)
             self._states.pop(sid, None)
             self._paths.pop(sid, None)
         snapshots = []
-        for sid in sorted(self._active):
+        for sid in sorted(active):
             path = self._paths.get(sid)
             if path is None or not self._session_path(path):
                 notes.add("Codex：部分活跃会话日志尚未发现")
@@ -268,10 +269,12 @@ class CodexSource:
             if sid in self._uncertain:
                 freshness = "stale"
             meta = state["meta"]
+            hook_events = []
             try:
-                hook_events = consume_events(home_events_root(self._runtime_dir, self.home), sid)
+                # Interrupt may belong to a turn beyond this read's byte budget.
+                if freshness == "fresh":
+                    hook_events = consume_events(home_events_root(self._runtime_dir, self.home), sid)
             except (OSError, ValueError):
-                hook_events = []
                 notes.add("Codex：辅助状态暂不可用")
             for event in hook_events:
                 if (event.get("hook_event_name") == "Interrupt"
@@ -304,15 +307,16 @@ class CodexSource:
                 freshness = "stale"
             if state["attention"].waiting:
                 row_state = "attn"
-                if native is None or native.get("state") != "attn":
+                if not live_available or native is None or native.get("state") != "attn":
                     detail = "等待用户消息"
             snapshots.append(SessionSnapshot("codex", sid, cwd=cwd, title=title,
                 state=row_state, state_detail=detail, started_at=started,
                 freshness=freshness, capabilities=tuple(capabilities)))
-        recordings = {row.session_id:self._paths[row.session_id] for row in snapshots
-                      if row.freshness == 'fresh' and row.session_id not in self._uncertain}
+        recordings = {row.session_id: self._paths[row.session_id] for row in snapshots
+                      if row.freshness != 'stale'}
+        syncing = {row.session_id for row in snapshots if row.freshness == 'syncing'}
         try:
-            visible, tabs = session_selection(self._runtime_dir, self.home, recordings)
+            visible, tabs = session_selection(self._runtime_dir, self.home, recordings, syncing=syncing)
             snapshots = [replace(row, terminal_tab=tabs[row.session_id])
                          if row.session_id in tabs else row
                          for row in snapshots if row.state in ('run','attn')

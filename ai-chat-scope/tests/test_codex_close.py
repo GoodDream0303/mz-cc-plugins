@@ -145,6 +145,22 @@ class CodexCloseTests(unittest.TestCase):
                 close_session(self.home, SID, identity, self.system)
         self.assertFalse(self.system.terminated)
 
+    def test_selected_lock_changes_owner_while_other_locks_are_checked(self):
+        from codex_close import close_session, inspect_session
+        identity = inspect_session(self.home, SID, self.system)
+        other = self.other_session([999])
+        owners = self.system.owners
+
+        def switch_owner(path):
+            if path == other:
+                self.system.pids = [777]
+            return owners(path)
+
+        with patch.object(self.system, 'owners', side_effect=switch_owner):
+            with self.assertRaises(ValueError):
+                close_session(self.home, SID, identity, self.system)
+        self.assertFalse(self.system.terminated)
+
     def test_other_cli_and_released_locks_do_not_block_selected_cli_close(self):
         from codex_close import close_session
         for owners, held in (([999], True), ([123], False)):
