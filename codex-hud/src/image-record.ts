@@ -1,4 +1,4 @@
-/** Bounded overflow path: omit inline image bodies without trusting their JSON. */
+/** Omit inline image bodies without trusting their JSON. */
 export class ImageRecord {
  private parts:string[]=[];private length=0;private quoted=false;private escaped=false;private unicode=0;private code=0;
  private probe:string|undefined;private imageKey=false;private imageValue=false;
@@ -14,6 +14,15 @@ export class ImageRecord {
   if(this.failed)return;
   let start=0;
   for(let i=0;i<chunk.length;i++){
+   if(this.skipping&&!this.escaped&&!this.unicode){
+    // Only a quote, escape or control character needs individual validation.
+    const special=/["\\\x00-\x1f]/g;
+    special.lastIndex=i;
+    const next=special.exec(chunk);
+    if(!next)return;
+    i=next.index;
+    start=i;
+   }
    const c=chunk[i],hidden=this.quoted&&(this.candidate||this.skipping);
    if(hidden){this.append(chunk.slice(start,i));start=i+1;if(this.failed)return;}
    if(!this.quoted){

@@ -129,7 +129,9 @@ export class PsmuxClient {
         if (!Number.isInteger(rows) || rows < 1 || rows > 1000)
             throw new Error('Invalid HUD pane height');
         const entry = fileURLToPath(new URL('../bin/hud.mjs', import.meta.url));
-        const result = this.command(['split-window', '-v', '-d', '-t', this.origin.pane, '-l', String(rows), '-P', '-F', '#{pane_id}', '--', process.execPath, entry, 'watch', '--launch64', Buffer.from(path.resolve(launchFile)).toString('base64')]).trim();
+        // Limit nursery growth during transcript replay only in the HUD viewer.
+        const viewer = [process.execPath, '--max-semi-space-size=1', entry, 'watch', '--launch64', Buffer.from(path.resolve(launchFile)).toString('base64')];
+        const result = this.command(['split-window', '-v', '-d', '-t', this.origin.pane, '-l', String(rows), '-P', '-F', '#{pane_id}', '--', ...viewer]).trim();
         if (result === this.origin.pane)
             throw new Error('Backend returned the source owner as its HUD pane; creation is uncertain');
         if (!panePattern.test(result))

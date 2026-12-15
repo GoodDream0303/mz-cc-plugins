@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {spawn,type ChildProcessWithoutNullStreams} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {processBirthMicros} from './process-birth.js';
+import {packagedBackendPath} from './backend-version.js';
 import {sameProcess,type HostProof,type ProcessFact} from './psmux.js';
 
 export type ProcessMonitorStatus='starting'|'verified'|'unknown'|'source-exited'|'closed';
@@ -32,6 +33,7 @@ export class ProcessMonitor {
  private draining=false;private drainTimeout?:ReturnType<typeof setTimeout>;
  private requests=new Map<number,Request>();
  private expected=new Map<number,ProcessFact>();
+ private readonly bundledServer:boolean;
  constructor(proof:HostProof,viewer:ProcessFact,private readonly wake:()=>void){
   if(viewer.pid!==process.pid)throw new Error('Only this viewer may own its native process observer');
   for(const fact of [viewer,proof.owner,proof.server,...(proof.frontend?[proof.frontend]:[]),...(proof.appServer?[proof.appServer.process]:[])]){
@@ -40,6 +42,8 @@ export class ProcessMonitor {
    this.expected.set(fact.pid,fact);
   }
   if(this.expected.size>8)throw new Error('Native process identity scope is too large');
+  this.bundledServer=viewer.parentPid===proof.server.pid&&proof.owner.parentPid===proof.server.pid&&
+   proof.server.name.toLowerCase()==='psmux.exe'&&!!proof.origin.binary&&proof.origin.binary===packagedBackendPath();
  }
  get status():ProcessMonitorStatus{return this.draining&&this.state!=='closed'&&this.state!=='source-exited'?'unknown':this.state;}
  get nextRetryAt():number{return this.retryAt;}
@@ -73,7 +77,9 @@ export class ProcessMonitor {
   try{
    if(process.platform!=='win32')throw Error();
    const binary=processHelperPath(),scope=[...this.expected.values()].map(f=>f.pid+':'+processBirthMicros(f.startedAt));
-   const child=spawn(binary,['--parent',String(process.pid),'--scope',...scope],{windowsHide:true,stdio:['pipe','pipe','pipe']});this.child=child;
+   const args=['--parent',String(process.pid)];
+   if(this.bundledServer)args.push('--server-timer');
+   const child=spawn(binary,[...args,'--scope',...scope],{windowsHide:true,stdio:['pipe','pipe','pipe']});this.child=child;
    this.startup=setTimeout(()=>this.fail(generation),6000);
    let buffered='',stderrBytes=0;
    child.stdout.setEncoding('utf8');child.stdout.on('data',(chunk:string)=>{

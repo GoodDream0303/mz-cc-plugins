@@ -1,4 +1,4 @@
-/* Private, read-only Windows process observer. No WMI or managed runtime. */
+/* Private Windows process observer. No WMI or managed runtime. */
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0602
 #endif
@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include <fcntl.h>
 #include <io.h>
 
@@ -109,12 +110,47 @@ static DWORD WINAPI commands(void *unused) {
  SetEvent(stopping);return 0;
 }
 
+/* Only the verified viewer's direct parent can opt into coarser timer waits.
+   The interactive client keeps its own timer policy for keyboard echo. */
+static int set_server_timer(const Fact *facts,DWORD viewer) {
+ DWORD server=0;
+ for(int i=0;i<scope_count;i++)if(facts[i].pid==viewer)server=facts[i].parent;
+ if(!server||!allowed(server))return 0;
+ WCHAR expected[MAX_PATH],actual[MAX_PATH];
+ DWORD length=GetModuleFileNameW(NULL,expected,MAX_PATH);
+ if(!length||length>=MAX_PATH)return 0;
+ WCHAR *base=wcsrchr(expected,L'\\');
+ if(!base||wcscpy_s(base+1,MAX_PATH-(size_t)(base+1-expected),L"psmux.exe"))return 0;
+ HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_SET_INFORMATION,FALSE,server);
+ if(!h)return 0;
+ FILETIME birth,ended,kernel,user;
+ DWORD size=MAX_PATH;
+ PROCESS_POWER_THROTTLING_STATE policy={PROCESS_POWER_THROTTLING_CURRENT_VERSION,0,0};
+ int applied=0;
+ if(GetProcessTimes(h,&birth,&ended,&kernel,&user)&&
+    QueryFullProcessImageNameW(h,0,actual,&size)&&!_wcsicmp(expected,actual)&&
+    GetProcessInformation(h,ProcessPowerThrottling,&policy,sizeof(policy))&&
+    !policy.ControlMask){
+  for(int i=0;i<scope_count;i++){
+   if(facts[i].pid!=server||ticks(birth)!=ticks(facts[i].birth))continue;
+   policy.ControlMask=PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+   policy.StateMask=PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+   applied=SetProcessInformation(h,ProcessPowerThrottling,&policy,sizeof(policy));
+   break;
+  }
+ }
+ CloseHandle(h);
+ return applied;
+}
+
 int main(int argc,char **argv) {
  _setmode(_fileno(stdin),_O_BINARY);_setmode(_fileno(stdout),_O_BINARY);setvbuf(stdout,NULL,_IONBF,0);
  InitializeCriticalSection(&output_lock);
  uint64_t parent;
- if(argc<5||strcmp(argv[1],"--parent")||!number(argv[2],&parent)||!parent||parent>MAXDWORD||strcmp(argv[3],"--scope")){error_event("ARGUMENTS",0);return 2;}
- for(int i=4;i<argc;i++){
+ int server_timer=argc>3&&!strcmp(argv[3],"--server-timer");
+ int scope_arg=server_timer?4:3;
+ if(argc<scope_arg+2||strcmp(argv[1],"--parent")||!number(argv[2],&parent)||!parent||parent>MAXDWORD||strcmp(argv[scope_arg],"--scope")){error_event("ARGUMENTS",0);return 2;}
+ for(int i=scope_arg+1;i<argc;i++){
   if(scope_count==MAX_SCOPE){error_event("SCOPE",0);return 2;}
   char *separator=strchr(argv[i],':');uint64_t pid,birth;
   if(!separator){error_event("ARGUMENTS",0);return 2;}*separator=0;
@@ -135,7 +171,10 @@ int main(int argc,char **argv) {
  }
  stopping=CreateEventW(NULL,TRUE,FALSE,NULL);if(!stopping){error_event("WAIT",0);return 2;}
  HANDLE reader=CreateThread(NULL,0,commands,NULL,0,NULL);if(!reader){error_event("PIPE",0);return 2;}
- puts("{\"type\":\"ready\"}");
+ if(server_timer){
+  int applied=set_server_timer(initial,own_parent);
+  printf("{\"type\":\"ready\",\"serverTimerApplied\":%s}\n",applied?"true":"false");
+ }else puts("{\"type\":\"ready\"}");
  HANDLE handles[MAX_SCOPE+1];handles[0]=stopping;for(int i=0;i<scope_count;i++)handles[i+1]=scope[i].handle;
  DWORD result=WaitForMultipleObjects((DWORD)scope_count+1,handles,FALSE,INFINITE);
  if(result>WAIT_OBJECT_0&&result<=WAIT_OBJECT_0+(DWORD)scope_count)exit_event(scope[result-WAIT_OBJECT_0-1].pid);

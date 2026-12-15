@@ -6,6 +6,20 @@ const call=(id='images')=>record('response_item',{type:'custom_tool_call',call_i
 const result=(output,id='images',extra={})=>record('response_item',{type:'custom_tool_call_output',call_id:id,output,...extra});
 function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-reader-images-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'rollout-abc.jsonl');fs.writeFileSync(file,record('session_meta',{id:'abc'})+call());return {file,reader:new SessionReader(file,'abc')};}
 
+test('a partial inline image below the record limit releases its body and retains trailing fields',async t=>{
+ const {file,reader}=fixture(t);
+ const line=result([image(900000)],'images',{is_error:true});
+ const split=line.indexOf('AAAA')+800000;
+ fs.appendFileSync(file,line.slice(0,split));
+ assert.equal((await reader.read()).tools[0].status,'running');
+ assert.ok(JSON.stringify(reader).length<65536,'the pending reader retained the image body');
+ fs.appendFileSync(file,line.slice(split)+record('turn_context',{model:'after-image'}));
+ const snapshot=await reader.read();
+ assert.equal(snapshot.tools[0].status,'failed');
+ assert.equal(snapshot.model,'after-image');
+ assert.deepEqual(snapshot.errors,[]);
+});
+
 test('large four-image results complete the tool without a warning or retained image data',async t=>{
  const {file,reader}=fixture(t);fs.appendFileSync(file,result([{type:'input_text',text:'Script completed'},image(),image(),image(),image()])+record('event_msg',{type:'token_count',info:{last_token_usage:{total_tokens:50},model_context_window:200}}));
  const snapshot=await reader.read();assert.equal(snapshot.tools[0].status,'done');assert.deepEqual(snapshot.errors,[]);assert.deepEqual(snapshot.context,{used:50,window:200});assert.ok(JSON.stringify(snapshot).length<2000);assert.ok(!JSON.stringify(snapshot).includes('data:image'));

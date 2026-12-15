@@ -138,7 +138,7 @@ async function watch(args, once = false) {
         events.close();
         throw error;
     }
-    let page = 0, reader, knownPath = '', statusMessage = '', nextDiscover = 0, nextGit = 0, nextHeartbeat = 0, nextReconcile = 0, nextClock = Infinity;
+    let page = 0, reader, knownPath = '', statusMessage = '', nextDiscover = 0, nextGit = 0, nextReconcile = 0, nextClock = Infinity;
     let parentSnapshot = emptySnapshot(selected ?? 'pending'), baseSnapshot = parentSnapshot, telemetry = '', lastViewport = '', lastGeometry = '';
     let paintedLines = [], paintedGeometry = '', paintInvalidated = true;
     let environment, environmentCwd = '';
@@ -202,7 +202,6 @@ async function watch(args, once = false) {
         if (descriptor && !descriptor.demo) {
             descriptor = updateLaunch(ownedFile, d => { d.state = 'running'; d.pid = process.pid; d.heartbeat = Date.now(); });
             projection = controlState(descriptor);
-            nextHeartbeat = Date.now() + get(config, 'terminal.refreshMs');
         }
         while (!quit) {
             const initial = reasons.has('initial'), now = Date.now(), reconcile = now >= nextReconcile;
@@ -226,7 +225,12 @@ async function watch(args, once = false) {
             try {
                 let bindingChanged = false;
                 if (descriptor && (initial || reconcile || reasons.has('control'))) {
-                    const next = readLaunch(ownedFile);
+                    // Use the heartbeat's locked read for the periodic control check.
+                    const heartbeat = reconcile && !initial && !once && !descriptor.demo;
+                    const next = heartbeat ? updateLaunch(ownedFile, d => {
+                        if (!d.hudStop && d.state === 'running' && d.pid === process.pid)
+                            d.heartbeat = Date.now();
+                    }) : readLaunch(ownedFile);
                     if (next.hudStop || next.state === 'exited') {
                         exitReason = 'stop-requested';
                         break;
@@ -294,8 +298,6 @@ async function watch(args, once = false) {
                         statusMessage = '';
                         invalidateWork('config');
                         nextReconcile = Math.min(nextReconcile, Date.now() + get(config, 'terminal.refreshMs'));
-                        if (nextHeartbeat)
-                            nextHeartbeat = Math.min(nextHeartbeat, Date.now() + get(config, 'terminal.refreshMs'));
                         dirty = true;
                     }
                     catch (error) {
@@ -347,7 +349,7 @@ async function watch(args, once = false) {
                     parentSnapshot = emptySnapshot('pending');
                     parentSnapshot.errors.push(descriptor?.host ? 'Waiting for this Codex conversation' : 'Select the existing Codex session to display');
                 }
-                if (!current()) {
+                if (quit || signal.aborted) {
                     reasons = retryInputs();
                     continue;
                 }
@@ -375,7 +377,10 @@ async function watch(args, once = false) {
                     }
                     if (once) {
                         environment = await readEnvironmentAsync(cwd, signal);
-                        nextGit = Date.now() + 5000;
+                        if (!current()) {
+                            reasons = retryInputs();
+                            continue;
+                        }
                     }
                     else {
                         const ready = gitJob.take(key);
@@ -393,10 +398,6 @@ async function watch(args, once = false) {
                     environment = undefined;
                     environmentCwd = '';
                     nextGit = Infinity;
-                }
-                if (!current()) {
-                    reasons = retryInputs();
-                    continue;
                 }
                 const heightReady = heightJob.take(heightJobKey);
                 if (heightReady) {
@@ -496,10 +497,6 @@ async function watch(args, once = false) {
                     exitReason = 'noninteractive';
                     break;
                 }
-                if (descriptor && !descriptor.demo && Date.now() >= nextHeartbeat) {
-                    updateLaunch(ownedFile, d => { d.heartbeat = Date.now(); });
-                    nextHeartbeat = Date.now() + get(config, 'terminal.refreshMs');
-                }
             }
             catch (error) {
                 if (!signal.aborted)
@@ -511,14 +508,14 @@ async function watch(args, once = false) {
             }
             activeQuery = undefined;
             // Launch/retry observation only after publishing this binding's telemetry.
-            if (!quit && processMonitor) {
+            if (!quit && processMonitor && processMonitor.nextRetryAt <= Date.now()) {
                 if (!current()) {
                     reasons = retryInputs();
                     continue;
                 }
                 processMonitor.reconcile();
             }
-            const deadline = Math.min(nextReconcile, processMonitor?.nextRetryAt ?? Infinity, gitJob.busy ? Infinity : nextGit, nextHeartbeat || Infinity, nextClock, !once && descriptor?.host && process.stdout.isTTY && sourceVerified && get(config, 'terminal.dynamicHeight') && !heightJob.busy ? dynamicHeight.nextCheckAt : Infinity);
+            const deadline = Math.min(nextReconcile, processMonitor?.nextRetryAt ?? Infinity, gitJob.busy ? Infinity : nextGit, nextClock, !once && descriptor?.host && process.stdout.isTTY && sourceVerified && get(config, 'terminal.dynamicHeight') && !heightJob.busy ? dynamicHeight.nextCheckAt : Infinity);
             reasons = await events.wait(deadline);
         }
     }

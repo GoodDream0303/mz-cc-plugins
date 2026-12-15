@@ -87,6 +87,13 @@ test('native monitoring keeps real process incarnations independent and recovers
   const pending=monitor.facts([owners[4].pid]);monitor.close();await assert.rejects(pending,/closed|stopped|observer/i);child.stdout.resume();
   await new Promise(resolve=>setTimeout(resolve,30));assert.equal(monitor.status,'closed');
  });
+ await t.test('server timer request without a scoped parent keeps ordinary observation available',()=>{
+  const result=cp.spawnSync(api.processHelperPath(),[
+   '--parent',String(process.pid),'--server-timer','--scope',viewer.pid+':'+processBirthMicros(viewer.startedAt)
+  ],{windowsHide:true,input:'Q\n',encoding:'utf8',timeout:6000});
+  assert.equal(result.status,0);
+  assert.deepEqual(JSON.parse(result.stdout),{type:'ready',serverTimerApplied:false});
+ });
  await t.test('malformed and oversized native commands terminate without reporting a source exit',async()=>{
   for(const input of ['INVALID\n','x'.repeat(8192)+'\n']){
    const raw=cp.spawn(api.processHelperPath(),['--parent',String(process.pid),'--scope',viewer.pid+':'+processBirthMicros(viewer.startedAt)],{windowsHide:true,stdio:['pipe','pipe','pipe']});

@@ -5,6 +5,13 @@ WT tabs or separate PowerShell windows. The official CLI and native statusline
 remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
 task names retain their original language.
 
+## Version 0.8.6
+
+The HUD combines heartbeat and session checks to reduce idle file reads.
+On supported Windows systems, the bundled psmux server uses coarser timers
+while the client keeps its keyboard timing. The viewer also uses less memory
+when replaying long sessions and reading inline images.
+
 ## Version 0.8.5
 
 Context percentages now follow the Codex CLI status line. With 40,739 tokens

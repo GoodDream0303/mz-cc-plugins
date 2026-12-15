@@ -38,7 +38,7 @@ test('unchanged packaged selections reuse the verified digest while metadata cha
  const binary=path.join(root,'psmux.exe'),pinFile=path.join(root,'psmux-compact.json'),body='binary fixture';fs.writeFileSync(binary,body);
  const fixedTime=new Date(1700000000000);fs.utimesSync(binary,fixedTime,fixedTime);
  const pin={format:1,version:'3.4.0-hud-compact-v1',upstreamCommit:upstream,sha256:createHash('sha256').update(body).digest('hex')};fs.writeFileSync(pinFile,JSON.stringify(pin));
- const original=fs.readFileSync;let binaryReads=0;t.mock.method(fs,'readFileSync',function(file,...args){if(path.resolve(String(file))===binary)binaryReads++;return original.call(this,file,...args);});
+ const original=fs.openSync;let binaryReads=0;t.mock.method(fs,'openSync',function(file,...args){if(path.resolve(String(file))===binary)binaryReads++;return original.call(this,file,...args);});
  assert.equal(api.packagedBackendPath(root),binary);assert.equal(api.packagedBackendPath(root),binary);
  assert.equal(binaryReads,1,'an unchanged packaged binary is hashed only once');
  fs.writeFileSync(binary,'broken fixture');fs.utimesSync(binary,fixedTime,fixedTime);
@@ -55,6 +55,20 @@ test('a backend changed during hashing cannot publish a successful cached verifi
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hud-backend-read-race-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const binary=path.join(root,'psmux.exe'),body='binary fixture';fs.writeFileSync(binary,body);
  fs.writeFileSync(path.join(root,'psmux-compact.json'),JSON.stringify({format:1,version:'3.4.0-hud-compact-v1',upstreamCommit:upstream,sha256:createHash('sha256').update(body).digest('hex')}));
- const original=fs.readFileSync;t.mock.method(fs,'readFileSync',function(file,...args){const result=original.call(this,file,...args);if(path.resolve(String(file))===binary)fs.writeFileSync(binary,'broken fixture');return result;});
+ const open=fs.openSync,read=fs.readSync;
+ let target;
+ t.mock.method(fs,'openSync',function(file,...args){
+  const fd=open.call(this,file,...args);
+  if(file===binary&&args[0]==='r')target=fd;
+  return fd;
+ });
+ t.mock.method(fs,'readSync',function(fd,...args){
+  const count=read.call(this,fd,...args);
+  if(fd===target&&count===0){
+   target=undefined;
+   fs.writeFileSync(binary,'broken fixture');
+  }
+  return count;
+ });
  assert.equal(api.packagedBackendPath(root),'');assert.equal(api.packagedBackendPath(root),'');
 });

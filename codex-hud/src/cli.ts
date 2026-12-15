@@ -69,7 +69,7 @@ async function watch(args:string[],once=false):Promise<void>{
  subscribe(cfgFile,'config');if(ownedFile)subscribe(ownedFile,'control');if(descriptor?.host)subscribe(descriptor.host.recordFile,'host');
  let config:Config;let cfgStamp=inputStamp(cfgFile);
  try{config=loadConfig(cfgFile);}catch(error){events.close();throw error;}
- let page=0,reader:SessionReader|undefined,knownPath='',statusMessage='',nextDiscover=0,nextGit=0,nextHeartbeat=0,nextReconcile=0,nextClock=Infinity;
+ let page=0,reader:SessionReader|undefined,knownPath='',statusMessage='',nextDiscover=0,nextGit=0,nextReconcile=0,nextClock=Infinity;
  let parentSnapshot=emptySnapshot(selected??'pending'),baseSnapshot=parentSnapshot,telemetry='',lastViewport='',lastGeometry='';
  let paintedLines:string[]=[],paintedGeometry='',paintInvalidated=true;
  let environment:HudSnapshot['environment'],environmentCwd='';
@@ -92,7 +92,7 @@ async function watch(args:string[],once=false):Promise<void>{
  // A cancelled pass may have consumed reader state without publishing its snapshot.
  const retryInputs=()=>new Set(['control','config','log','child','discovery','geometry']);
  try{
-  if(descriptor&&!descriptor.demo){descriptor=updateLaunch(ownedFile!,d=>{d.state='running';d.pid=process.pid;d.heartbeat=Date.now();});projection=controlState(descriptor);nextHeartbeat=Date.now()+get(config,'terminal.refreshMs');}
+  if(descriptor&&!descriptor.demo){descriptor=updateLaunch(ownedFile!,d=>{d.state='running';d.pid=process.pid;d.heartbeat=Date.now();});projection=controlState(descriptor);}
   while(!quit){
    const initial=reasons.has('initial'),now=Date.now(),reconcile=now>=nextReconcile;let dirty=initial||reasons.has('page')||reasons.has('geometry');
    if(reconcile){nextReconcile=now+get(config,'terminal.refreshMs');events.reconcile();}
@@ -105,7 +105,12 @@ async function watch(args:string[],once=false):Promise<void>{
    try{
     let bindingChanged=false;
     if(descriptor&&(initial||reconcile||reasons.has('control'))){
-     const next=readLaunch(ownedFile!);if(next.hudStop||next.state==='exited'){exitReason='stop-requested';break;}
+     // Use the heartbeat's locked read for the periodic control check.
+     const heartbeat=reconcile&&!initial&&!once&&!descriptor.demo;
+     const next=heartbeat?updateLaunch(ownedFile!,d=>{
+      if(!d.hudStop&&d.state==='running'&&d.pid===process.pid)d.heartbeat=Date.now();
+     }):readLaunch(ownedFile!);
+     if(next.hudStop||next.state==='exited'){exitReason='stop-requested';break;}
      const changed=controlState(next)!==projection;projection=controlState(next);
      bindingChanged=selected!==next.sessionId||descriptor.transcriptPath!==next.transcriptPath;
      descriptor=next;selected=next.sessionId;dirty||=changed;if(changed)invalidateWork('control');
@@ -126,7 +131,7 @@ async function watch(args:string[],once=false):Promise<void>{
      else if(state==='verified')sourceMessage='';
     }
     const checkConfig=initial||reconcile||reasons.has('config'),stamp=checkConfig?inputStamp(cfgFile):cfgStamp;
-    if(checkConfig&&(stamp!==cfgStamp||statusMessage)){try{config=loadConfig(cfgFile);cfgStamp=stamp;statusMessage='';invalidateWork('config');nextReconcile=Math.min(nextReconcile,Date.now()+get(config,'terminal.refreshMs'));if(nextHeartbeat)nextHeartbeat=Math.min(nextHeartbeat,Date.now()+get(config,'terminal.refreshMs'));dirty=true;}catch(error){statusMessage='Configuration reload failed: '+(error as Error).message;}}
+    if(checkConfig&&(stamp!==cfgStamp||statusMessage)){try{config=loadConfig(cfgFile);cfgStamp=stamp;statusMessage='';invalidateWork('config');nextReconcile=Math.min(nextReconcile,Date.now()+get(config,'terminal.refreshMs'));dirty=true;}catch(error){statusMessage='Configuration reload failed: '+(error as Error).message;}}
     let readParent=initial||bindingChanged||reconcile||reasons.has('log'),readChildren=reconcile||reasons.has('child');
     if(selected){
      if(descriptor?.transcriptPath){if(!reader||knownPath!==descriptor.transcriptPath){knownPath=descriptor.transcriptPath;subscribe(knownPath,'log');reader=new SessionReader(knownPath,selected);readParent=true;}}
@@ -138,7 +143,7 @@ async function watch(args:string[],once=false):Promise<void>{
      if(reader&&readParent){try{parentSnapshot=await reader.read();}catch{parentSnapshot=structuredClone(parentSnapshot);parentSnapshot.errors=['Session log unavailable; showing stale telemetry and retrying'];}}
      if(!reader){parentSnapshot=emptySnapshot(selected);parentSnapshot.errors.push('Waiting for the selected session log');}
     }else{parentSnapshot=emptySnapshot('pending');parentSnapshot.errors.push(descriptor?.host?'Waiting for this Codex conversation':'Select the existing Codex session to display');}
-    if(!current()){reasons=retryInputs();continue;}
+    if(quit||signal.aborted){reasons=retryInputs();continue;}
     if(readParent||readChildren||reasons.has('discovery')){
      baseSnapshot=structuredClone(parentSnapshot);
       if(reader)await agentSessions.refresh(baseSnapshot,reader,{invalidate:readChildren,discover:reasons.has('discovery'),files:reasons.has('discovery')?events.takeDiscoveryFiles():[],onFile:file=>subscribe(file,'child')});
@@ -149,14 +154,16 @@ async function watch(args:string[],once=false):Promise<void>{
     if(baseSnapshot.cwd&&(get(config,'gitStatus.enabled')||args.includes('--json'))){
      const cwd=baseSnapshot.cwd,key=JSON.stringify([projection,cwd,cfgStamp]);
      if(environmentCwd!==cwd){gitJob.cancel();environment=undefined;environmentCwd=cwd;nextGit=0;}
-     if(once){environment=await readEnvironmentAsync(cwd,signal);nextGit=Date.now()+5000;}
+     if(once){
+      environment=await readEnvironmentAsync(cwd,signal);
+      if(!current()){reasons=retryInputs();continue;}
+     }
      else{
       const ready=gitJob.take(key);
       if(ready){if('value'in ready)environment=ready.value.git||ready.value.errors.length?ready.value:undefined;nextGit=Date.now()+5000;}
       if(Date.now()>=nextGit&&!gitJob.busy)gitJob.start(key,querySignal=>readEnvironmentAsync(cwd,querySignal));
      }
     }else{gitJob.cancel();environment=undefined;environmentCwd='';nextGit=Infinity;}
-    if(!current()){reasons=retryInputs();continue;}
     const heightReady=heightJob.take(heightJobKey);
     if(heightReady){
      if('value'in heightReady){heightAssessedKey=heightJobKey;heightMessage='';heightGrowing=heightReady.value.growing;if(heightReady.value.rows!==undefined)fittedHeight={geometry:heightReady.value.geometry,rows:heightReady.value.rows};}
@@ -199,12 +206,14 @@ async function watch(args:string[],once=false):Promise<void>{
      else console.log(result.lines.join('\n'));
     }
     if(once){exitReason='one-shot';break;}if(!process.stdout.isTTY){exitReason='noninteractive';break;}
-    if(descriptor&&!descriptor.demo&&Date.now()>=nextHeartbeat){updateLaunch(ownedFile!,d=>{d.heartbeat=Date.now();});nextHeartbeat=Date.now()+get(config,'terminal.refreshMs');}
    }catch(error){if(!signal.aborted)throw error;if(quit)break;reasons=retryInputs();continue;}
    activeQuery=undefined;
    // Launch/retry observation only after publishing this binding's telemetry.
-   if(!quit&&processMonitor){if(!current()){reasons=retryInputs();continue;}processMonitor.reconcile();}
-   const deadline=Math.min(nextReconcile,processMonitor?.nextRetryAt??Infinity,gitJob.busy?Infinity:nextGit,nextHeartbeat||Infinity,nextClock,!once&&descriptor?.host&&process.stdout.isTTY&&sourceVerified&&get(config,'terminal.dynamicHeight')&&!heightJob.busy?dynamicHeight.nextCheckAt:Infinity);
+   if(!quit&&processMonitor&&processMonitor.nextRetryAt<=Date.now()){
+    if(!current()){reasons=retryInputs();continue;}
+    processMonitor.reconcile();
+   }
+   const deadline=Math.min(nextReconcile,processMonitor?.nextRetryAt??Infinity,gitJob.busy?Infinity:nextGit,nextClock,!once&&descriptor?.host&&process.stdout.isTTY&&sourceVerified&&get(config,'terminal.dynamicHeight')&&!heightJob.busy?dynamicHeight.nextCheckAt:Infinity);
    reasons=await events.wait(deadline);
   }
  }catch(error){bodyFailed=true;recordFailure(error);throw error;}finally{

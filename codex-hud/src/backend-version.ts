@@ -15,6 +15,17 @@ function artifactStamp(binary:string):string {
 function packagedPin(directory=backendDirectory):CompactBackendPin|undefined {
  try{return JSON.parse(fs.readFileSync(path.join(directory,'psmux-compact.json'),'utf8'));}catch{return;}
 }
+function binaryDigest(file:string):string {
+ const hash=createHash('sha256'),buffer=Buffer.allocUnsafe(64*1024);
+ const fd=fs.openSync(file,'r');
+ try{
+  for(;;){
+   const count=fs.readSync(fd,buffer,0,buffer.length,null);
+   if(!count)return hash.digest('hex');
+   hash.update(buffer.subarray(0,count));
+  }
+ }finally{fs.closeSync(fd);}
+}
 export function verifyBackend(binary:string,output:string,pin?:CompactBackendPin):{kind:'upstream'|'compact'}|undefined {
  // psmux preserves a tmux-compatible first line before its own build identity.
  const versions=output.split(/\r?\n/).map(line=>line.trim()).filter(line=>line.startsWith('psmux '));if(versions.length!==1)return;
@@ -24,7 +35,7 @@ export function verifyBackend(binary:string,output:string,pin?:CompactBackendPin
  const expected=pin??packagedPin();
  if(expected?.format!==1||expected.version!=='3.4.0-hud-compact-v1'||expected.upstreamCommit!==upstreamBackendCommit||!/^[a-f0-9]{64}$/.test(expected.sha256))return;
  try{
-  if(createHash('sha256').update(fs.readFileSync(binary)).digest('hex')!==expected.sha256)return;
+  if(binaryDigest(binary)!==expected.sha256)return;
   return {kind:'compact'};
  }catch{/* Unverified replacements and missing binaries are rejected. */}
 }

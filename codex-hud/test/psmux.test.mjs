@@ -55,6 +55,7 @@ test('detached split targets the exact pane and returns a scoped pane, never a W
  const client=new api.PsmuxClient(origin,{run:args=>{emitted=args;return '%7\n';}});
  const opened=client.split(4,path.resolve('runtime/launch.json'));
  assert.equal(opened,'%7');assert.deepEqual(emitted.slice(0,12),['-L','mzhud-test','split-window','-v','-d','-t','%1','-l','4','-P','-F','#{pane_id}']);
+ assert.deepEqual(emitted.slice(12,15),['--',process.execPath,'--max-semi-space-size=1']);
  assert.ok(emitted.includes('--'));assert.ok(emitted.includes('watch'));assert.ok(!emitted.includes('wt.exe'));assert.ok(!emitted.includes('last'));
  assert.throws(()=>new api.PsmuxClient(origin,{run:()=>'%1'}).split(4,'x'),/source|owner|same pane/i);
  assert.throws(()=>new api.PsmuxClient(origin,{run:()=>'%7\n%8'}).split(4,'x'),/pane/i);

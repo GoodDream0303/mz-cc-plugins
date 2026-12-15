@@ -8,6 +8,7 @@ import {toolDetails,commandDetails,structuredCommandDetails,isAgentAction,toolCa
 import {ImageRecord} from './image-record.js';
 import {sanitize,truncate} from './terminal-text.js';
 const MAX_LINE=2*1024*1024;
+const READ_CHUNK=64*1024;
 const safe=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function count(v:unknown):number{return typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0;}
 function tokens(v:any):Tokens{return {input:count(v.input_tokens),cached:count(v.cached_input_tokens),output:count(v.output_tokens),reasoning:count(v.reasoning_output_tokens),total:typeof v.total_tokens==='number'?count(v.total_tokens):count(v.input_tokens)+count(v.output_tokens)};}
@@ -52,17 +53,10 @@ export class SessionReader {
    const prefixLength=Math.min(stat.size,4096),before=await beforeHash(0,prefixLength);
    let buffer:Buffer|undefined;
    while(this.offset<stat.size){
-    buffer??=Buffer.alloc(64*1024);
+    buffer??=Buffer.alloc(READ_CHUNK);
     const {bytesRead}=await handle.read(buffer,0,Math.min(buffer.length,stat.size-this.offset),this.offset);if(!bytesRead)break;
-    this.offset+=bytesRead;this.carry+=this.decoder.write(buffer.subarray(0,bytesRead));
-    let end:number;while((end=this.carry.indexOf('\n'))>=0){
-     const line=this.carry.slice(0,end);this.carry=this.carry.slice(end+1);this.line(line);
-    }
-    if(this.discard)this.carry='';
-    else if(this.imageRecord||this.carry.length>MAX_LINE){
-     this.imageRecord??=new ImageRecord(MAX_LINE);this.imageRecord.write(this.carry);this.carry='';
-     if(this.imageRecord.failed){this.imageRecord=undefined;this.discard=true;this.error('oversized record ignored');}
-    }
+    this.offset+=bytesRead;
+    this.consume(this.decoder.write(buffer.subarray(0,bytesRead)));
    }
    // Hash anchors, not raw log text, are retained. Revalidate across the read too.
    const afterHash=phase();
@@ -74,6 +68,32 @@ export class SessionReader {
    this.checkpoint={start,length,digest:await afterHash(start,length)};
    return structuredClone(this.snapshot);
   }finally{await handle.close();}
+ }
+ private consume(chunk:string):void {
+  // Scan each decoded chunk once, even when a single record spans many reads.
+  let start=0;
+  for(let end=chunk.indexOf('\n');end!==-1;end=chunk.indexOf('\n',start)){
+   this.line(this.carry+chunk.slice(start,end));
+   this.carry='';
+   start=end+1;
+  }
+  if(this.discard||start===chunk.length)return;
+  const previous=this.carry.length;
+  this.carry+=chunk.slice(start);
+  // Recognize common inline images early. The streaming parser still validates
+  // the JSON and enforces the original limit on the retained fields.
+  if(!this.imageRecord&&this.carry.length<=MAX_LINE){
+   if(previous>=READ_CHUNK||this.carry.length<READ_CHUNK)return;
+   if(!/[{,]\s*"image_url"\s*:\s*"data:image\//.test(this.carry))return;
+  }
+  this.imageRecord??=new ImageRecord(MAX_LINE);
+  this.imageRecord.write(this.carry);
+  this.carry='';
+  if(this.imageRecord.failed){
+   this.imageRecord=undefined;
+   this.discard=true;
+   this.error('oversized record ignored');
+  }
  }
  private error(message:string){if(!this.snapshot.errors.includes(message))this.snapshot.errors.push(message);this.snapshot.errors=this.snapshot.errors.slice(-5);}
  private commentary(p:Record<string,any>):void {

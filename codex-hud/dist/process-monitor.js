@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { processBirthMicros } from './process-birth.js';
+import { packagedBackendPath } from './backend-version.js';
 import { sameProcess } from './psmux.js';
 const directory = fileURLToPath(new URL('../backend/', import.meta.url));
 const positive = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -36,6 +37,7 @@ export class ProcessMonitor {
     drainTimeout;
     requests = new Map();
     expected = new Map();
+    bundledServer;
     constructor(proof, viewer, wake) {
         this.wake = wake;
         if (viewer.pid !== process.pid)
@@ -48,6 +50,8 @@ export class ProcessMonitor {
         }
         if (this.expected.size > 8)
             throw new Error('Native process identity scope is too large');
+        this.bundledServer = viewer.parentPid === proof.server.pid && proof.owner.parentPid === proof.server.pid &&
+            proof.server.name.toLowerCase() === 'psmux.exe' && !!proof.origin.binary && proof.origin.binary === packagedBackendPath();
     }
     get status() { return this.draining && this.state !== 'closed' && this.state !== 'source-exited' ? 'unknown' : this.state; }
     get nextRetryAt() { return this.retryAt; }
@@ -115,7 +119,10 @@ export class ProcessMonitor {
             if (process.platform !== 'win32')
                 throw Error();
             const binary = processHelperPath(), scope = [...this.expected.values()].map(f => f.pid + ':' + processBirthMicros(f.startedAt));
-            const child = spawn(binary, ['--parent', String(process.pid), '--scope', ...scope], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+            const args = ['--parent', String(process.pid)];
+            if (this.bundledServer)
+                args.push('--server-timer');
+            const child = spawn(binary, [...args, '--scope', ...scope], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
             this.child = child;
             this.startup = setTimeout(() => this.fail(generation), 6000);
             let buffered = '', stderrBytes = 0;

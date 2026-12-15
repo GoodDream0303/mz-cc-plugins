@@ -28,9 +28,10 @@ export function createLaunch(cwd, config, root = runtimeRoot(), configFile = con
     return d;
 }
 export function readLaunch(file) {
-    if (fs.lstatSync(file).isSymbolicLink())
+    const stat = fs.lstatSync(file);
+    if (stat.isSymbolicLink())
         throw new Error('Launch descriptors cannot be symbolic links');
-    if (fs.statSync(file).size > 65536)
+    if (!stat.isFile() || stat.size > 65536)
         throw new Error('Invalid launch descriptor');
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!['mz-codex-hud/1', 'mz-codex-hud/2'].includes(d.kind) || !guid.test(d.id) || path.basename(file) !== d.id + '.json' || path.resolve(d.file) !== path.resolve(file) || typeof d.cwd !== 'string' || typeof d.configFile !== 'string' || typeof d.codexHome !== 'string' || !['created', 'running', 'exited'].includes(d.state))
