@@ -21,7 +21,7 @@ test('reader still rejects a prefix changed while reading appended data',async t
 });
 
 test('relative timestamps avoid absolute formatting and retain localized output',t=>{
- const now=Date.UTC(2026,10,10,12),s={...emptySnapshot('time-perf'),quotas:[{id:'primary',minutes:300,usedPercent:25,resetsAt:now/1000+3600}]};
+ const now=Date.UTC(2026,10,10,12),s={...emptySnapshot('time-perf'),quotas:[{id:'primary',minutes:10080,usedPercent:25,resetsAt:now/1000+3600}]};
  const original=Date.prototype.toLocaleString;let absoluteCalls=0;t.mock.method(Date.prototype,'toLocaleString',function(...args){absoluteCalls++;return original.apply(this,args);});
  for(const language of ['en','zh-Hans','zh-Hant'])for(const format of ['relative','elapsed']){
   const config=set(set(defaultConfig(),'language',language),'display.timeFormat',format),text=render(s,config,{width:200,height:20,color:false,now}).lines.join('\n');assert.match(text,/1h 0m/);

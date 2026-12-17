@@ -1,4 +1,4 @@
-# Native status line in Codex HUD 0.12.0
+# Native status line in Codex HUD 0.13.0
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
@@ -73,7 +73,7 @@ draft format, preview and save checks. Only S writes the keyboard draft.
 | Keys | Action |
 |---|---|
 | Up / Down | Select a field, scrolling as needed |
-| Left / Right | Cycle formats for context or rate limits and show the field |
+| Left / Right | Cycle formats for Context, limits, Last or Session and show the field |
 | Space | Toggle visibility |
 | Minus / Plus | Move earlier or later in the row |
 | Tab / Shift+Tab | Move to the end of the next or previous row |
@@ -115,6 +115,25 @@ The HUD language and terminal palette still control the actual footer.
 Explicit field colors override threshold colors. `NO_COLOR` disables styling.
 Fields with no data can disappear. Empty rows collapse.
 
+## Token formats
+
+Last is the latest logged request and is hidden by default. Session uses
+the official cumulative counts. Choose a field in either layout editor
+to set its format. Space toggles visibility in the terminal. Selecting a
+format also shows that field. Existing layouts without format keys use icons.
+
+| Format | Example |
+|---|---|
+| `full` | Session in 3.0k cache 512 out 40 |
+| `short` | Session I:3k C:512 O:40 |
+| `icon` | Session ↓3k ↺512 ↑40 |
+| `minimal` | Session 3k/512/40 |
+| `total` | Session 3.04k |
+
+The values are input, cache hits and output, in order. Total adds input and
+output before rounding. Cache hits are already included in input. A missing
+count is shown as a dash. Compact formats use three significant digits.
+
 ## Display settings
 
 Use `configure` or `config set` with the same settings file as the pane.
@@ -124,14 +143,15 @@ CLI and server share `CODEX_HOME`.
 
 - `language` supports English, Simplified Chinese and Traditional Chinese.
   Task names, commentary, model names and host permission labels are preserved.
-- By default row one prioritizes context, run state and the last eight characters of
-  the thread ID. Model, directory, thread name and permissions can follow the
+- By default row one starts with model, run state, Context and the last eight
+  characters of the thread ID. Context combines an eight-cell bar and used
+  percentage. Model, directory, thread name and permissions can follow the
   corresponding Codex status items. Enabling the HUD identity fields adds
   them even if omitted from the built-in selection. Hide a shared field in
   the editor to suppress both sources. Git uses the branch display flags, dirty mark, ahead/behind,
   file statistics and thresholds. Project fields follow `projectLineOrder`.
-- Row two displays quota windows, resets and the latest
-  request. Context and quota bars respect configured colors, glyphs,
+- Row two displays weekly quota, reset time and Session totals by default. Last is optional.
+  Context and quota bars respect configured colors, glyphs,
   percentage/remaining modes and thresholds. `NO_COLOR` suppresses explicit
   styling. `lineLayout=compact` uses shorter bars and progress snippets.
   `maxWidth` caps each row. Codex supplies the final width and may hide
@@ -140,8 +160,11 @@ CLI and server share `CODEX_HOME`.
   Tools count running calls against running plus recent calls in the turn
   (60 seconds, up to 64 retained calls). One operation is shown with its
   status. MCP calls use a generic label. Agents count active versus tracked,
-  tasks count completed versus planned and `!N` counts failures. Optional
-  cumulative usage, timing and compaction fields follow. Paging, per-item lists, merged or right-aligned
+  tasks count completed versus planned and `!N` counts failures. Expanded
+  progress can use up to 128 cells when alone. On a shared row it reserves
+  room for visible fields using the configured width or a 100-column estimate.
+  Compact progress keeps its 20-cell cap. Empty activity rows collapse.
+  Paging, per-item lists, merged or right-aligned
   groups, geometry and pane keyboard shortcuts remain pane features.
 
 ## Data and verification

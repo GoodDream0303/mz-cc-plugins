@@ -107,9 +107,9 @@ test('main-menu p explains page navigation instead of silently running preview',
 
 test('menu preview demonstrates both quota controls and honors independently disabled windows',async t=>{
  const file=fixture(t,'zh-Hans');let result=await scriptedMenu(file,[[mainPrompt,'v'],[mainPrompt,'q']]);
- assert.match(result.output,/5h:/);assert.match(result.output,/7d:/);
- const config=loadConfig(file);config.display.showFiveHourUsage=false;saveConfig(file,config);
- result=await scriptedMenu(file,[[mainPrompt,'v'],[mainPrompt,'q']]);assert.doesNotMatch(result.output,/5h:/);assert.match(result.output,/7d:/);
+ assert.doesNotMatch(result.output,/5h:/);assert.match(result.output,/7d:/);
+ const config=loadConfig(file);config.display.showFiveHourUsage=true;saveConfig(file,config);
+ result=await scriptedMenu(file,[[mainPrompt,'v'],[mainPrompt,'q']]);assert.match(result.output,/5h:/);assert.match(result.output,/7d:/);
 });
 
 test('Chinese preset help preserves language, future settings and the legacy startup pause',async t=>{

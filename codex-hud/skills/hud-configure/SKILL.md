@@ -42,19 +42,22 @@ same settings and synthetic preview. See the [native display guide](../../docs/s
 For specific changes inspect `config show`, apply `config set <dotted-key>
 <JSON-value>` through the installed Node CLI, and verify the result. Keep
 unrelated values intact. Use `nativeLayout.context` or `nativeLayout.limits`
-for native formats and `nativeLayout.visibility.<field>` for individual
-fields. The HUD reloads valid changes automatically.
+for context and quota formats. Set `nativeLayout.last` and
+`nativeLayout.session` independently to `full`, `short`, `icon`, `minimal`
+or `total`. Both default to `icon`. Last is hidden by default. Use
+`nativeLayout.visibility.<field>` for individual switches. The HUD
+reloads valid changes automatically.
 
 The configuration center follows `language` (en, zh-Hans or zh-Hant).
 Use section 6 to switch languages. Use `configure --plain` only for the
 older line menu, including advanced pane settings.
 
-Quota has a master switch plus independent five-hour/seven-day switches, both
-enabled by default. Show only reported windows; do not add a five-hour placeholder
+Quota has a master switch plus independent five-hour/seven-day switches.
+Only the weekly window is enabled by default. Show only reported windows and skip a five-hour placeholder
 for a weekly-only account. Initial height defaults to `terminal.initialRows=6`;
 explicit `terminal.autoHeight=true` opts into content fitting, while initialRows=0
 with auto-height off selects percentage sizing. Those initial-sizing edits apply
-at creation. The separate `terminal.dynamicHeight` switch enables continuous
+at creation. The separate `terminal.dynamicHeight` switch defaults to true for continuous
 content fitting in an already running verified host: three visible content rows
 use three HUD rows and six use six, within the ratio cap and ten source rows.
 Growth waits one stable refresh; shrinking waits at least two seconds. While on,

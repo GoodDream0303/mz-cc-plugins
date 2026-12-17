@@ -20,6 +20,27 @@ function translate(config) {
     const lang = get(config, 'language');
     return (en, zh, tw = zh) => lang === 'en' ? en : lang === 'zh-Hant' ? tw : zh;
 }
+function compactCount(n) {
+    if (!valid(n))
+        return '—';
+    if (n < 1000)
+        return String(n);
+    const rounded = Number(n.toPrecision(3));
+    return rounded >= 1e6 ? rounded / 1e6 + 'M' : rounded / 1000 + 'k';
+}
+function tokens(t, mode = 'icon', input, cached, output) {
+    if (mode === 'full')
+        return t('in ', '输入 ', '輸入 ') + count(input) + t(' cache ', ' 缓存 ', ' 快取 ') + count(cached) + t(' out ', ' 输出 ', ' 輸出 ') + count(output);
+    // Cached input is a subset of input. Missing counts are not zero.
+    if (mode === 'total')
+        return valid(input) && valid(output) ? compactCount(input + output) : '—';
+    const [i, c, o] = [input, cached, output].map(compactCount);
+    if (mode === 'minimal')
+        return i + '/' + c + '/' + o;
+    if (mode === 'short')
+        return 'I:' + i + ' C:' + c + ' O:' + o;
+    return '↓' + i + ' ↺' + c + ' ↑' + o;
+}
 // Native UI supports theme/ANSI names and RGB, but no indexed colors.
 function nativeColor(color) {
     if (typeof color === 'string') {
@@ -106,7 +127,7 @@ function activity(snapshot, active, now, config, compact, show, fields) {
             return false;
         return tool.status === 'running' ? active : tool.finishedAt !== undefined && now - tool.finishedAt >= 0 && now - tool.finishedAt <= 60000;
     });
-    const progress = active && show.progress ? label(snapshot.progress?.message || snapshot.progress?.step, compact ? 20 : 36) : '';
+    const progress = active && show.progress ? label(snapshot.progress?.message || snapshot.progress?.step, compact ? 20 : 128) : '';
     if (progress)
         fields.set('progress', { value: progress, tone: 'progress' });
     if (show.tools && tools.length) {
@@ -130,6 +151,13 @@ function line(fields, config, color, layout) {
     let remaining = get(config, 'maxWidth') || Infinity;
     const separator = layout.separator ? ' ' + layout.separator + ' ' : ' ';
     const gap = displayWidth(separator);
+    const progress = fields.find(field => field.tone === 'progress');
+    if (progress && fields.length > 1) {
+        // Codex omits viewport width. Estimate shared space only when no cap is set.
+        const reserved = fields.reduce((n, field) => n + (field === progress ? 0 : gap + displayWidth(field.value)), 0);
+        const free = (get(config, 'maxWidth') || 100) - reserved;
+        progress.value = truncate(progress.value, Math.max(20, free));
+    }
     for (const { value, tone, override } of fields) {
         if (!value)
             continue;
@@ -177,7 +205,7 @@ export function renderStatusline(state, now = Date.now(), color = !process.env.N
         const amount = mode === 'tokens' ? counts : mode === 'both' ? pct + ' (' + counts + ')' :
             mode === 'bar' ? graph : mode === 'barPercent' && value !== undefined ? graph + ' ' + pct : pct;
         const tone = valid(used) && used >= pref('contextCriticalThreshold') ? 'critical' : valid(used) && used >= pref('contextWarningThreshold') ? 'warning' : 'context';
-        fields.set('context', { value: t('CTX', '上下文') + ' ' + amount, tone });
+        fields.set('context', { value: t('Context', '上下文') + ' ' + amount, tone });
     }
     const status = label(thread.agent?.state, 12);
     const states = new Map([['working', t('working', '处理中', '處理中')], ['ready', t('ready', '就绪', '就緒')], ['starting', t('starting', '启动中', '啟動中')],
@@ -230,13 +258,12 @@ export function renderStatusline(state, now = Date.now(), color = !process.env.N
             fields.set('limits', { value: t('Limits —', '额度 —', '額度 —'), tone: 'label' });
     }
     const last = snapshot?.latest;
-    const tokens = (input, cached, output) => t('in ', '输入 ', '輸入 ') + count(input) + t(' cache ', ' 缓存 ', ' 快取 ') + count(cached) + t(' out ', ' 输出 ', ' 輸出 ') + count(output);
     if (last && show.last)
-        fields.set('last', { value: t('Last ', '最近 ') + tokens(last.input, last.cached, last.output), tone: 'label' });
+        fields.set('last', { value: t('Last ', '最近 ') + tokens(t, layout.last, last.input, last.cached, last.output), tone: 'label' });
     if (snapshot)
         activity(snapshot, snapshot.status === 'working' && isActive(thread), now, config, compact, show, fields);
     if (show.session)
-        fields.set('session', { value: t('Session ', '会话 ', '會話 ') + tokens(total?.total_input_tokens, total?.cache_read_input_tokens, total?.output_tokens), tone: 'label' });
+        fields.set('session', { value: t('Session ', '会话 ', '會話 ') + tokens(t, layout.session, total?.total_input_tokens, total?.cache_read_input_tokens, total?.output_tokens), tone: 'label' });
     if (snapshot) {
         const start = Date.parse(snapshot.startedAt ?? ''), response = Date.parse(snapshot.lastResponseAt ?? '');
         if (show.duration && Number.isFinite(start))

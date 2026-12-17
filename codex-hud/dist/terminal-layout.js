@@ -2,7 +2,7 @@ import { emitKeypressEvents } from 'node:readline';
 import { loadConfig } from './config.js';
 import { fieldLabels, layoutDraft, preview, saveLayout } from './layout-editor.js';
 import { menuLanguage, menuText } from './menu-help.js';
-import { formats, quotaFormats } from './statusline-layout.js';
+import { formats, quotaFormats, tokenFormats } from './statusline-layout.js';
 import { colorize, displayWidth, frameUpdate, truncate, wrapFields } from './terminal-text.js';
 const palette = ['', '#64dfb6', '#64b5ff', '#c29fff', '#ff85bd', '#ff7878', '#ffce68', '#e4ecea'];
 const separators = ['│', '·', '/', '|', ''];
@@ -65,13 +65,15 @@ export class TerminalLayout {
             if (to >= 0 && to < list.length)
                 this.change(() => { list.splice(index, 1); list.splice(to, 0, selected); });
         }
-        else if ((name === 'left' || name === 'right') && (selected === 'context' || selected === 'limits')) {
+        else if ((name === 'left' || name === 'right') && (selected === 'context' || selected === 'limits' || selected === 'last' || selected === 'session')) {
             this.change(() => {
                 const step = name === 'left' ? -1 : 1;
                 if (selected === 'context')
                     layout.context = cycle(formats, layout.context, step);
-                else
+                else if (selected === 'limits')
                     layout.limits = cycle(quotaFormats, layout.limits, step);
+                else
+                    layout[selected] = cycle(tokenFormats, layout[selected] ?? 'icon', step);
                 layout.visibility[selected] = true;
             });
         }
@@ -123,7 +125,7 @@ export class TerminalLayout {
             const current = field === selected;
             const row = layout.rows.findIndex(list => list.includes(field));
             const prefix = (current ? '› ' : '  ') + (this.shown(field) ? '[x] ' : '[ ] ') + (row + 1) + '.' + String(layout.rows[row].indexOf(field) + 1).padStart(2, '0') + '  ';
-            const mode = field === 'context' || field === 'limits' ? ' ‹ ' + label(layout[field]) + ' ›' : '';
+            const mode = field === 'context' || field === 'limits' || field === 'last' || field === 'session' ? ' ‹ ' + label(layout[field] ?? 'icon') + ' ›' : '';
             const tone = layout.colors[field];
             const text = prefix + label(field) + mode + (tone ? '  ' + tone : '');
             lines.push(ink(truncate(text, width), current ? accent : !this.shown(field) ? 'dim' : tone ?? ''));

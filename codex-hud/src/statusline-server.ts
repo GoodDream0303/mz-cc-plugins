@@ -41,7 +41,7 @@ type Params={name?:string;uri?:string;_meta?:{'com.openai/codex-statusline-state
 function respond(method:string,params:Params){
  switch(method){
   case 'initialize':return {result:{
-   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'0.12.0'}
+   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'0.13.0'}
   }};
   case 'ping':return {result:{}};
   case 'tools/list':return {result:{tools:[tool]}};

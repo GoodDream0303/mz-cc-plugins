@@ -87,16 +87,17 @@ test('a temporarily suppressed pager uses the full viewport and preserves warnin
  assert.equal(result.lines.length,3);assert.match(result.lines[0],/important warning/);assert.doesNotMatch(result.lines.join('\n'),/page|翻页|q close/);assert.ok(result.pages>1);
  const capped=render(s,config,{width:40,height:3,color:false});assert.match(capped.lines.join('\n'),/page/);
 });
-test('default quota display shows both reported windows even at zero usage',()=>{
+test('quota display defaults to weekly and can show both windows at zero usage',()=>{
  const snapshot={...sample(),quotas:[{id:'codex:primary',minutes:10080,usedPercent:0},{id:'codex:secondary',minutes:300,usedPercent:0}]};
  const text=render(snapshot,defaultConfig(),{width:200,height:50,color:false}).lines.join('\n');
- assert.match(text,/5h:.*0%/);assert.match(text,/7d:.*0%/);
+ assert.doesNotMatch(text,/5h:/);assert.match(text,/7d:.*0%/);
+ assert.match(render(snapshot,set(defaultConfig(),'display.showFiveHourUsage',true),{width:200,height:50,color:false}).lines.join('\n'),/5h:.*0%/);
 });
 test('quota window switches are independent while the umbrella and thresholds still apply',()=>{
  const snapshot={...sample(),quotas:[{id:'codex:primary',minutes:10080,usedPercent:21},{id:'codex:secondary',minutes:300,usedPercent:12}]};
  const output=config=>render(snapshot,config,{width:200,height:50,color:false}).lines.join('\n');
  const fiveOff=output(set(defaultConfig(),'display.showFiveHourUsage',false));assert.doesNotMatch(fiveOff,/5h:/);assert.match(fiveOff,/7d:/);
- const sevenOff=output(set(defaultConfig(),'display.showSevenDayUsage',false));assert.match(sevenOff,/5h:/);assert.doesNotMatch(sevenOff,/7d:/);
+ const sevenOff=output(set(set(defaultConfig(),'display.showFiveHourUsage',true),'display.showSevenDayUsage',false));assert.match(sevenOff,/5h:/);assert.doesNotMatch(sevenOff,/7d:/);
  const allOff=output(set(defaultConfig(),'display.showUsage',false));assert.doesNotMatch(allOff,/5h:|7d:/);
  const threshold=output(importClaude({display:{usageThreshold:20,sevenDayThreshold:80}}).config);assert.doesNotMatch(threshold,/5h:|7d:/);
  const noData=set(set(defaultConfig(),'display.showFiveHourUsage',false),'display.showSevenDayUsage',false);
@@ -131,7 +132,7 @@ test('stale telemetry warnings remain visible in short and single-row panes',()=
  }
 });
 test('default HUD supplements the native statusline without repeating its identity fields',()=>{
- const snapshot={...sample(),sessionName:'列出 Codex 常用插件'};const text=render(snapshot,defaultConfig(),{width:120,height:50,color:false}).lines.join('\n');assert.ok(!text.includes('gpt-example'));assert.ok(!text.includes('high'));assert.ok(!text.includes('固件'));assert.ok(!text.includes('列出 Codex 常用插件'));assert.match(text,/Context/);
+ const snapshot={...sample(),sessionName:'列出 Codex 常用插件'};const text=render(snapshot,defaultConfig(),{width:120,height:50,color:false}).lines.join('\n');assert.ok(!text.includes('gpt-example'));assert.match(text,/high/);assert.ok(!text.includes('固件'));assert.ok(!text.includes('列出 Codex 常用插件'));assert.match(text,/Context/);
 });
 test('optional session name never falls back to displaying a session ID',()=>{
  const id='01234567-89ab-cdef-0123-456789abcdef';const text=render(emptySnapshot(id),set(defaultConfig(),'display.showSessionName',true),{width:120,height:50,color:false}).lines.join('\n');assert.ok(!text.includes('01234567'));assert.match(text,/unknown/);

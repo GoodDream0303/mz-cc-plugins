@@ -61,7 +61,7 @@ test('new turns exclude prior tools and terminal lifecycle states replace old pr
  s.status='unknown';assert.ok(!visible(s).some(line=>line.includes('Progress:')));
 });
 test('long progress wraps safely without losing Chinese or emoji text',()=>{
- const s=working();s.progress.message='\x1b[31m检查😀 '.repeat(100);const c=set(defaultConfig(),'terminal.margin',0);
+ const s=working();s.progress.message='\x1b[31m检查😀 '.repeat(100);const c=set(set(defaultConfig(),'display.showTools',false),'terminal.margin',0);
  for(const width of [1,4,12,24,44,100]){const lines=visible(s,c,{width,height:10000});assert.ok(lines.length>1);for(const line of lines){assert.ok(displayWidth(line)<=width);assert.doesNotMatch(line,/\x1b/);}if(width>=4)assert.equal(lines.join('').replace(/\s/g,''),'▸Progress:'+'检查😀'.repeat(100)+'·12s');}
 });
 test('wrapped progress counts every row and retains all text across overflow pages',()=>{

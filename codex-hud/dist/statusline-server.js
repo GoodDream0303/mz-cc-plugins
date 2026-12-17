@@ -51,7 +51,7 @@ const error = (code, message) => ({ error: { code, message } });
 function respond(method, params) {
     switch (method) {
         case 'initialize': return { result: {
-                protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'mz-codex-hud', version: '0.12.0' }
+                protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'mz-codex-hud', version: '0.13.0' }
             } };
         case 'ping': return { result: {} };
         case 'tools/list': return { result: { tools: [tool] } };

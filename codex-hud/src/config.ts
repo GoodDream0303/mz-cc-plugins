@@ -26,7 +26,7 @@ def('projectLineOrder',[],'layout');
 def('display.mergeGroups',[['context','usage']],'layout');
 def('display.rightAlign',[],'layout');
 for (const [key,value] of [
- ['enabled',true],['showDirty',true],['showAheadBehind',false],
+ ['enabled',true],['showDirty',false],['showAheadBehind',false],
  ['showFileStats',false],['branchOverflow','truncate'],['pushWarningThreshold',0],['pushCriticalThreshold',0]
 ] as const) def('gitStatus.'+key,value,'git',key==='branchOverflow'?{choices:['truncate','wrap']}:typeof value==='number'?{min:0,max:100000}:{});
 const unavailable:Record<string,string>={
@@ -40,10 +40,10 @@ const unavailable:Record<string,string>={
 const flags:Record<string,boolean>={
  showModel:false,showProject:false,showAddedDirs:false,showContextBar:true,showConfigCounts:false,
  showCost:false,showRoutedCost:false,showDailyCost:false,showDuration:false,showSpeed:false,
- showTokenBreakdown:true,showUsage:true,showFiveHourUsage:true,showSevenDayUsage:true,usageBarEnabled:true,showResetLabel:true,usageCompact:false,
- showModelScopedUsage:false,showProgress:true,showTools:false,showSkills:false,showAgents:false,showTodos:false,
+ showTokenBreakdown:false,showUsage:true,showFiveHourUsage:false,showSevenDayUsage:true,usageBarEnabled:true,showResetLabel:true,usageCompact:false,
+ showModelScopedUsage:false,showProgress:true,showTools:true,showSkills:false,showAgents:true,showTodos:true,
  showSessionName:false,showAuth:false,showAuthUser:false,showCodexVersion:false,
- showEffortLevel:false,showMemoryUsage:false,showPromptCache:false,showSessionTokens:false,
+ showEffortLevel:true,showMemoryUsage:false,showPromptCache:false,showSessionTokens:true,
  showOutputStyle:false,showSessionStartDate:false,showLastResponseAt:false,showCompactions:false,
  showProvider:false,showClockSeconds:false,showAdvisor:false
 };
@@ -66,16 +66,16 @@ for(const key of ['modelOverride','providerName','customLine','advisorOverride',
 for(const [key,value] of Object.entries({context:'green',usage:'brightBlue',warning:'yellow',usageWarning:'brightMagenta',critical:'red',model:'cyan',project:'yellow',git:'magenta',gitBranch:'cyan',label:'dim',heading:'#bac2ce',progress:'#89e3bd',active:'#f2f2f2',inactive:'#9a9a9a',custom:208}))
  def('colors.'+key,value,'colors',{kind:'color'});
 def('colors.barFilled','█','colors');def('colors.barEmpty','░','colors');
-def('terminal.paneSize',0.22,'terminal',{min:0.1,max:0.75});
+def('terminal.paneSize',0.3,'terminal',{min:0.1,max:0.75});
 def('terminal.initialRows',6,'terminal',{min:0,max:1000});
 def('terminal.autoHeight',false,'terminal');
-def('terminal.dynamicHeight',false,'terminal');
+def('terminal.dynamicHeight',true,'terminal');
 def('terminal.refreshMs',1000,'terminal',{min:250,max:60000});
-def('terminal.margin',4,'terminal',{min:0,max:20});
-def('startup.enabled',true,'startup',{label:'Legacy startup',reason:'Preserved for compatibility; use exact-host Auto start and keep this false while 0.3.4 sessions exist'});
+def('terminal.margin',6,'terminal',{min:0,max:20});
+def('startup.enabled',false,'startup',{label:'Legacy startup',reason:'Preserved for compatibility; use exact-host Auto start and keep this false while 0.3.4 sessions exist'});
 def('startup.window','last','startup',{pattern:/^[a-zA-Z0-9_.-]{1,100}$/,reason:'Legacy value preserved; attachment uses the verified source pane'});
 def('host.psmuxPath',packagedBackendPath(),'startup');
-def('host.autoStart','inherit','startup',{choices:['inherit','enabled','disabled']});
+def('host.autoStart','disabled','startup',{choices:['inherit','enabled','disabled']});
 export const definitions:readonly Definition[]=defs;
 export const unsupported=unavailable;
 const unsafe=new Set(['__proto__','prototype','constructor']);
@@ -106,6 +106,8 @@ export function validateConfig(value:unknown):Config {
  inspect(value);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Configuration must be a JSON object');
  if(Buffer.byteLength(JSON.stringify(value))>65536)throw new Error('Configuration exceeds 64 KiB');
  const config=merge(defaultConfig(),value as Config);
+ // Older profiles can explicitly enable pane startup with only the legacy flag.
+ if(get(value as Config,'startup.enabled')===true&&get(value as Config,'host.autoStart')===undefined)put(config,'host.autoStart','inherit');
  if(config.nativeLayout!==undefined)validateLayout(config.nativeLayout);
  for(const group of ['display','gitStatus','colors','terminal'])if(!config[group]||typeof config[group]!=='object'||Array.isArray(config[group]))throw new Error('Invalid configuration group: '+group);
  for(const d of defs) {
@@ -144,7 +146,7 @@ export function preferenceValue(config:Config,key:string):unknown {
 export function set(config:Config,key:string,value:unknown):Config {
  const copy=structuredClone(config);
  const field=fieldKeys.get(key);
- if((field||key.startsWith('nativeLayout.'))&&!copy.nativeLayout)copy.nativeLayout=defaultLayout(config);
+ if((field||key==='display.contextValue'||key.startsWith('nativeLayout.'))&&!copy.nativeLayout)copy.nativeLayout=defaultLayout(config);
  put(copy,key,value);
  const layout=copy.nativeLayout as NativeLayout|undefined;
  if(layout){

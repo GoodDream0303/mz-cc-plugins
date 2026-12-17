@@ -1,6 +1,6 @@
 # Configuration compatibility
 
-Native Codex statusline is unchanged. Model, effort, project and session-name fields default off. Exact-host automatic opening requires the one-time PowerShell entry and a configured portable psmux backend. The source bootstrap opens a waiting HUD; native SessionStart binds main-conversation data. Existing intentional false startup settings are preserved.
+The native footer is selected through `/statusline`. Its Context field defaults to a bar with the used percentage. Reasoning effort defaults on. The pane's model, project and session-name fields default off. Exact-host automatic opening requires the one-time PowerShell entry and a configured portable psmux backend. The source bootstrap opens a waiting HUD; native SessionStart binds main-conversation data. Existing intentional false startup settings are preserved.
 
 The HUD stays bound to the main conversation while using `/side`. Persistent TUI
 side chats (`thread_source=tui_side_chat`) are excluded from both SessionStart
@@ -47,7 +47,7 @@ and process facts remain mandatory before any automatic resize.
 | display.mergeGroups | [["context","usage"]] | Supported |
 | display.rightAlign | [] | Supported |
 | gitStatus.enabled | true | Supported |
-| gitStatus.showDirty | true | Supported |
+| gitStatus.showDirty | false | Supported |
 | gitStatus.showAheadBehind | false | Supported |
 | gitStatus.showFileStats | false | Supported |
 | gitStatus.branchOverflow | "truncate" | Supported |
@@ -63,25 +63,29 @@ and process facts remain mandatory before any automatic resize.
 | display.showDailyCost | false | Authoritative billing data is unavailable |
 | display.showDuration | false | Supported |
 | display.showSpeed | false | Reliable generation-only duration is unavailable |
-| display.showTokenBreakdown | true | Supported |
+| display.showTokenBreakdown | false | Last request usage |
+| nativeLayout.last | "icon" | Native request format |
+| nativeLayout.session | "icon" | Native cumulative format |
 | display.showUsage | true | Supported |
+| display.showFiveHourUsage | false | Supported |
+| display.showSevenDayUsage | true | Supported |
 | display.usageBarEnabled | true | Supported |
 | display.showResetLabel | true | Supported |
 | display.usageCompact | false | Supported |
 | display.showModelScopedUsage | false | Per-model quota data is unavailable |
-| display.showTools | false | Supported |
+| display.showTools | true | Supported |
 | display.showProgress | true | Public commentary, current-turn plan or safe activity |
 | display.showSkills | false | Codex does not expose reliable active-Skill events |
-| display.showAgents | false | Supported |
-| display.showTodos | false | Supported |
+| display.showAgents | true | Supported |
+| display.showTodos | true | Supported |
 | display.showSessionName | false | Supported |
 | display.showAuth | false | Supported |
 | display.showAuthUser | false | Authentication credentials are not read |
 | display.showCodexVersion | false | Supported |
-| display.showEffortLevel | false | Supported |
+| display.showEffortLevel | true | Supported |
 | display.showMemoryUsage | false | Other-process memory inspection is not supported |
 | display.showPromptCache | false | Codex does not expose authoritative cache expiry |
-| display.showSessionTokens | false | Supported |
+| display.showSessionTokens | true | Supported |
 | display.showOutputStyle | false | Claude-specific setting |
 | display.showSessionStartDate | false | Supported |
 | display.showLastResponseAt | false | Supported |
@@ -126,12 +130,13 @@ and process facts remain mandatory before any automatic resize.
 | colors.progress | "#89e3bd" | Active Progress row foreground |
 | colors.barFilled | "█" | Supported |
 | colors.barEmpty | "░" | Supported |
-| terminal.paneSize | 0.22 | Supported |
+| terminal.paneSize | 0.3 | Supported |
+| terminal.dynamicHeight | true | Supported |
 | terminal.refreshMs | 1000 | Supported |
-| terminal.margin | 4 | Supported |
-| startup.enabled | true | Legacy preference; inherited only when host.autoStart is inherit |
+| terminal.margin | 6 | Supported |
+| startup.enabled | false | Legacy preference; inherited only when host.autoStart is inherit |
 | startup.window | "last" | Legacy value preserved; never used to route a real HUD |
 | host.psmuxPath | "" | Absolute path to verified portable psmux 3.4.0 build 20aa1d7 |
-| host.autoStart | "inherit" | inherit / enabled / disabled; explicit 0.4 override keeps legacy startup paused |
+| host.autoStart | "disabled" | inherit / enabled / disabled; explicit 0.4 override keeps legacy startup paused |
 
 Unknown imported fields are retained without executing behavior. Legacy showSessionId is ignored. Claude-only billing/cache/Advisor/output-style values remain unavailable. Legacy MCP display/runtime settings are ignored; dedicated MCP presentation and live connection queries have been removed.

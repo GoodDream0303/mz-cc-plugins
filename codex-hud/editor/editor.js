@@ -16,7 +16,7 @@ const words={
  conflict:['配置已被其他程序修改，请刷新页面后重新编辑。','設定已被其他程式修改，請重新載入後編輯。','Configuration changed elsewhere. Reload before editing.'],
  empty:['暂无可显示字段','暫無可顯示欄位','No fields available'],cols:[' 列',' 欄',' cols']
 };
-const modes={percent:'CTX 33%',remaining:'CTX 67% left',tokens:'CTX 78.0k / 212.0k',bar:'CTX ███░░░░░',barPercent:'CTX ███░░░░░ 33%',both:'33% (78k/212k)'};
+const modes={percent:'Context 33%',remaining:'Context 67% left',tokens:'Context 78.0k / 212.0k',bar:'Context ███░░░░░',barPercent:'Context ███░░░░░ 33%',both:'Context 33% (78k/212k)'};
 const languages=['zh-Hans','zh-Hant','en'];
 let lang=navigator.language.startsWith('zh')?(/TW|HK|Hant/i.test(navigator.language)?1:0):2;
 let layout,initial,selected='context',working=false,historyStack=[],drag,requestId=0,persisted='',saving=false;
@@ -129,9 +129,11 @@ function render(){
  $('show').checked=visible(selected);
  $('length').value=layout.barLength;$('bars').value=layout.barLength;
  $('separator').value=layout.separator;
- $('formats').hidden=selected!=='context'&&selected!=='limits';
  $('choices').replaceChildren();
- const formats=selected==='limits'?{percent:'7d 63%',remaining:'7d 37% left',bar:'7d █████░░░',barPercent:'7d 63% █████░░░',barRemaining:'7d 37% left ███░░░░░'}:modes;
+ const tokenField=selected==='last'||selected==='session';
+ const formats=tokenField?{full:'in 3.0k cache 512 out 40',short:'I:3k C:512 O:40',icon:'↓3k ↺512 ↑40',minimal:'3k/512/40',total:'3.04k'}:
+  selected==='limits'?{percent:'7d 63%',remaining:'7d 37% left',bar:'7d █████░░░',barPercent:'7d 63% █████░░░',barRemaining:'7d 37% left ███░░░░░'}:modes;
+ $('formats').hidden=!tokenField&&selected!=='context'&&selected!=='limits';
  for(const [key,example] of Object.entries(formats)){
   const button=document.createElement('button'),code=document.createElement('code');
   button.className='choice';button.dataset.format=key;button.textContent=tr(key);code.textContent=example;button.append(code);
@@ -141,7 +143,7 @@ function render(){
  }
  $('color').value=layout.colors[selected]||'#47be97';
  $('hex').textContent=layout.colors[selected]||'—';
- $('note').textContent=tr(selected==='context'?'one':'dynamic');
+ $('note').textContent=tokenField?['↓ 输入 · ↺ 缓存命中 · ↑ 输出。汇总为输入加输出。','↓ 輸入 · ↺ 快取命中 · ↑ 輸出。總計為輸入加輸出。','↓ Input · ↺ Cache hits · ↑ Output. Total is input plus output.'][lang]:tr(selected==='context'?'one':'dynamic');
  $('idle').setAttribute('aria-pressed',String(!working));$('work').setAttribute('aria-pressed',String(working));
  mark();
 }

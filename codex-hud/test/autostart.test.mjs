@@ -3,7 +3,7 @@ import {autoStart,isMainSession} from '../dist/autostart.js';import {defaultConf
 import {hostFixture} from './support/host-fixture.mjs';
 function fixture(t,metadata={}){
  const f=hostFixture(t),{root,runtime}=f,file=path.join(root,'current session.jsonl'),config=path.join(root,'config.json');
- fs.writeFileSync(file,JSON.stringify({type:'session_meta',payload:{id:'current-thread',session_id:'tree-root',cwd:root,source:'cli',base_instructions:{text:'SECRET INSTRUCTIONS'},...metadata}})+'\n');saveConfig(config,defaultConfig());
+ fs.writeFileSync(file,JSON.stringify({type:'session_meta',payload:{id:'current-thread',session_id:'tree-root',cwd:root,source:'cli',base_instructions:{text:'SECRET INSTRUCTIONS'},...metadata}})+'\n');saveConfig(config,set(defaultConfig(),'host.autoStart','enabled'));
  return {...f,file,config,event:{hook_event_name:'SessionStart',source:'startup',session_id:'tree-root',cwd:root,transcript_path:file},options:{configFile:config,environment:f.environment,dependencies:f.dependencies}};
 }
 const descriptors=dir=>fs.existsSync(dir)?fs.readdirSync(dir).filter(n=>/^[a-f0-9-]{36}\.json$/.test(n)).map(n=>path.join(dir,n)):[];
@@ -58,7 +58,7 @@ test('parallel frontends in the same directory each own a HUD across all start s
  assert.equal((await autoStart({...fixtures[3].event,agent_id:'child'},fixtures[3].options)).status,'ignored');
 });
 test('autostart skips disabled config, compact, subagents, non-CLI and mismatched transcripts',async t=>{
- const f=fixture(t);saveConfig(f.config,set(defaultConfig(),'startup.enabled',false));assert.equal((await autoStart(f.event,f.options)).status,'disabled');saveConfig(f.config,defaultConfig());
+ const f=fixture(t);saveConfig(f.config,set(defaultConfig(),'startup.enabled',false));assert.equal((await autoStart(f.event,f.options)).status,'disabled');saveConfig(f.config,set(defaultConfig(),'host.autoStart','enabled'));
  for(const event of [{...f.event,source:'compact'},{...f.event,agent_id:'worker'}])assert.equal((await autoStart(event,f.options)).status,'ignored');
  for(const metadata of [{source:{subagent:{thread_spawn:{parent_thread_id:'parent'}}}},{source:'exec'},{id:'unrelated',session_id:'unrelated'}]){const g=fixture(t,metadata);assert.equal((await autoStart(g.event,g.options)).status,'ignored');assert.equal(descriptors(g.runtime).length,0);}
  assert.equal(descriptors(f.runtime).length,0);
@@ -98,7 +98,7 @@ test('manual start outside an exact host cannot suppress the next proven hook',{
  assert.notEqual(result.status,0);assert.equal(descriptors(f.runtime).length,0);assert.equal((await autoStart(f.event,f.options)).status,'opened');
 });
 test('the real hook is quiet and creates nothing when physical origin is unavailable',{skip:process.platform!=='win32'},t=>{
- const f=fixture(t),local=path.join(f.root,'local');saveConfig(path.join(local,'mz-codex-hud/config.json'),defaultConfig());
+ const f=fixture(t),local=path.join(f.root,'local');saveConfig(path.join(local,'mz-codex-hud/config.json'),set(defaultConfig(),'host.autoStart','enabled'));
  const env={...process.env,LOCALAPPDATA:local};delete env.MZ_HUD_ORIGIN;
  const result=spawnSync(process.execPath,['hooks/session-start.mjs'],{cwd:path.resolve(import.meta.dirname,'..'),input:JSON.stringify(f.event),encoding:'utf8',env});
  assert.equal(result.status,0,result.stderr);assert.equal(result.stdout,'');assert.equal(result.stderr,'');assert.equal(JSON.parse(fs.readFileSync(path.join(local,'mz-codex-hud/runtime/autostart-status.json'),'utf8')).reason,'unproven-host');

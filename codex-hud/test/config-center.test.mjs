@@ -15,8 +15,8 @@ function fixture(config=defaultConfig()){
 test('layout and general settings share one draft until save, including switching languages',()=>{
  const {config,center,press,view}=fixture();
  assert.match(view(),/1\. Layout editor.*8\. Browser editor/s);
- press('return');press('right');press('right');press('tab');press('escape');
- assert.match(view(),/CTX 78\.0k \/ 212\.0k/);
+ press('return');press('left');press('left');press('tab');press('escape');
+ assert.match(view(),/Context 78\.0k \/ 212\.0k/);
  press('6');press('right');press('escape');
  assert.match(view(),/配置中心.*上下文 78\.0k \/ 212\.0k/s);
  press('1');assert.match(view(),/Token 数/);press('escape');

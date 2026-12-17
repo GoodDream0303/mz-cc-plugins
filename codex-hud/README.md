@@ -5,6 +5,24 @@ Terminal tab or PowerShell window. Both modes use the official CLI. Menus
 support English, Simplified Chinese and Traditional Chinese. Task names keep
 their original language.
 
+## Version 0.13.0
+
+The native footer hides **Last** by default and shows **Session** on the
+second row, leaving the third row for progress and activity. Session uses
+`Session ↓47M ↺46.7M ↑83.6k`. Choose full, short, icon, minimal or total
+independently for each field in the [layout editor](docs/statusline-preview.md#token-formats).
+Previously saved visibility settings are respected.
+
+The native footer now starts with model, run state, **Context** and thread
+ID when those fields are available. Context uses an eight-cell bar with
+the used percentage. Weekly limits, reasoning effort, tools, agents, tasks
+and session totals are enabled by default. The five-hour limit and Git dirty
+marker are opt-in. Saved layout choices are preserved.
+
+Fresh settings keep pane startup off. Choose Codex HUD in `/statusline`
+for a native footer. Pane mode uses dynamic height, a 30% size setting and
+a six-column margin. Appearance reset keeps the current language and startup mode.
+
 ## Version 0.12.0
 
 Codex HUD exposes three skills.
@@ -34,7 +52,7 @@ The browser editor remains available through `node bin/hud.mjs layout`.
 Run `node bin/hud.mjs layout` from the plugin root for the local browser
 editor. Drag native fields within or between rows, change visibility and
 colors, and preview a working or idle chat at different widths. Context now
-occupies one field. The default shows the used percentage, with optional
+occupies one field. The editor offers the used percentage, with optional
 bar, remaining, token and combined formats. See the
 [layout guide](docs/statusline-preview.md#edit-the-native-layout).
 
@@ -541,7 +559,7 @@ remain stable across pages. Unavailable and inactive compatibility fields are
 hidden; their existing saved values remain untouched.
 
 Quota display has a master switch and separate **5-hour quota** / **7-day quota**
-switches. Both windows are enabled by default, with zero display thresholds.
+switches. The weekly window is enabled by default, with zero display thresholds.
 Each label comes from the recorded window duration, not primary/secondary order.
 Only windows actually supplied by Codex telemetry are shown; absent windows
 have no placeholder. Explicit existing switches/thresholds remain in

@@ -7,13 +7,13 @@ import {spawnSync} from 'node:child_process';
 import {cleanEnvironment,copyPackagedRuntime} from './support/clean-env.mjs';
 
 const root=path.resolve(import.meta.dirname,'..'),cli=path.join(root,'bin/hud.mjs');
-function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-first-run-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:50}));return {dir,profile:path.join(dir,'profile.ps1'),config:path.join(dir,'config.json')};}
+function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-first-run-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100}));return {dir,profile:path.join(dir,'profile.ps1'),config:path.join(dir,'config.json')};}
 test('first-run preview reports concrete configuration and missing prerequisites without writing',t=>{
  const f=fixture(t),backend=path.join(f.dir,'missing','psmux.exe');
  const result=spawnSync(process.execPath,[cli,'setup','--profile',f.profile,'--psmux',backend,'--enable','--config',f.config],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);const report=JSON.parse(result.stdout);
  assert.equal(report.mode,'initialize');assert.equal(report.applied,false);assert.equal(report.readiness.ready,false);
- assert.equal(report.configChanges['host.psmuxPath'].after,backend);assert.equal(report.configChanges['host.autoStart'].after,'enabled');assert.equal(report.configChanges['startup.enabled'].after,false);
+ assert.equal(report.configChanges['host.psmuxPath'].after,backend);assert.equal(report.configChanges['host.autoStart'].after,'enabled');assert.equal(report.configChanges['startup.enabled'],undefined);assert.equal(report.readiness.preferences.legacyEnabled,false);
  assert.ok(!fs.existsSync(f.profile));assert.ok(!fs.existsSync(f.config));
 });
 test('first-run apply refuses missing backend before creating either profile or configuration',t=>{
@@ -56,7 +56,7 @@ test('fresh package initializes with its bundled backend without a compiler or e
  const pkg=path.join(f.dir,'node_modules/@openai/codex');fs.mkdirSync(path.join(pkg,'bin'),{recursive:true});fs.writeFileSync(path.join(pkg,'package.json'),JSON.stringify({name:'@openai/codex',bin:{codex:'bin/codex.js'}}));fs.writeFileSync(path.join(pkg,'bin/codex.js'),"throw Error('Setup must not launch the official fixture');");fs.writeFileSync(path.join(f.dir,'codex.ps1'),'# synthetic npm shim');
  const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(installed,'bin/setup.ps1'),'-ProfilePath',f.profile,'-NodePath',process.execPath,'-ConfigPath',f.config,'-Enable','-Apply'],{encoding:'utf8',env:{...process.env,PATH:f.dir+path.delimiter+process.env.PATH},timeout:15000});
  assert.equal(result.status,0,result.stderr);const report=JSON.parse(result.stdout);assert.equal(report.applied,true);assert.equal(report.readiness.ready,true);
- const config=JSON.parse(fs.readFileSync(f.config,'utf8'));assert.equal(config.host.psmuxPath,path.join(installed,'backend/psmux.exe'));assert.equal(config.terminal.initialRows,6);assert.equal(config.terminal.autoHeight,false);assert.equal(config.display.showFiveHourUsage,true);assert.equal(config.display.showSevenDayUsage,true);assert.equal(report.readiness.hookTrust,'unknown');
+ const config=JSON.parse(fs.readFileSync(f.config,'utf8'));assert.equal(config.host.psmuxPath,path.join(installed,'backend/psmux.exe'));assert.equal(config.terminal.initialRows,6);assert.equal(config.terminal.autoHeight,false);assert.equal(config.display.showFiveHourUsage,false);assert.equal(config.display.showSevenDayUsage,true);assert.equal(report.readiness.hookTrust,'unknown');
 });
 
 test('clean PS5 and PS7 setup supports native Codex and portable Node absent from PATH with the bundled backend',{skip:process.platform!=='win32'},t=>{

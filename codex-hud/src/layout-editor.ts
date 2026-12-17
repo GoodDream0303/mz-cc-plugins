@@ -22,10 +22,13 @@ export const fieldLabels:Record<string,string[]>={
  percent:['已用百分比','已用百分比','Used'],remaining:['剩余百分比','剩餘百分比','Remaining'],tokens:['Token 数','Token 數','Tokens'],
  bar:['进度条','進度條','Bar'],barPercent:['进度条与百分比','進度條與百分比','Bar + %'],both:['百分比与 Token','百分比與 Token','% + tokens'],
  barRemaining:['进度条与剩余','進度條與剩餘','Bar + left'],
+ full:['完整','完整','Full'],short:['缩写','縮寫','Short'],icon:['图标','圖示','Icons'],
+ minimal:['极简','極簡','Minimal'],total:['汇总','總計','Total'],
 };
 export function layoutDraft(config:Config){
  const defaults=defaultLayout(config);
- return {layout:structuredClone((config.nativeLayout as NativeLayout|undefined)??defaults),defaults,
+ const saved=config.nativeLayout as NativeLayout|undefined;
+ return {layout:structuredClone({...defaults,...saved}),defaults,
   labels:fieldLabels,visible:visibleFields({...config,nativeLayout:undefined},sampleItems),language:config.language,custom:!!get(config,'display.customLine')};
 }
 export function saveLayout(file:string,original:Config,next:Config):boolean {

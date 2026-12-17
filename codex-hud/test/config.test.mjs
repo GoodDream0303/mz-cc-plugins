@@ -3,10 +3,35 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {defaultConfig,validateConfig,importClaude,saveConfig,loadConfig,set,get,preset,definitions,configPath} from '../dist/config.js';
+import {defaultConfig,validateConfig,importClaude,saveConfig,loadConfig,set,get,preset,definitions,configPath,resetAppearance,startupEnabled} from '../dist/config.js';
+import {defaultLayout,visibleFields} from '../dist/statusline-layout.js';
 
 
 
+test('fresh and reset layouts share the new defaults while saved preferences win',()=>{
+ const fresh=defaultConfig();
+ const old=validateConfig({language:'zh-Hans',startup:{enabled:true},host:{psmuxPath:'custom.exe'},
+  gitStatus:{showDirty:true},terminal:{dynamicHeight:false},display:{showTools:false,showFiveHourUsage:true}});
+ assert.equal(startupEnabled(fresh),false);
+ assert.equal(startupEnabled(old),true);
+ assert.equal(old.display.showTools,false);
+ assert.equal(old.display.showFiveHourUsage,true);
+ const reset=resetAppearance(set(old,'nativeLayout.context','tokens'));
+ assert.equal(reset.language,'zh-Hans');assert.deepEqual(reset.host,old.host);
+ assert.equal(startupEnabled(reset),true);
+ for(const config of [fresh,reset]){
+  const layout=defaultLayout(config);
+  assert.deepEqual(layout.rows[0].slice(0,4),['model','status','context','thread']);
+  assert.equal(layout.context,'barPercent');assert.equal(layout.barLength,8);
+  assert.equal(config.display.showFiveHourUsage,false);assert.equal(config.display.showSevenDayUsage,true);
+  assert.equal(config.display.showEffortLevel,true);assert.equal(config.gitStatus.showDirty,false);
+  assert.deepEqual([config.terminal.paneSize,config.terminal.dynamicHeight,config.terminal.margin],[0.3,true,6]);
+  const fields=visibleFields(config);
+  assert.equal(fields.last,false);
+  for(const key of ['context','limits','tools','agents','todos','session'])assert.equal(fields[key],true,key);
+ }
+ assert.equal(set(fresh,'display.contextValue','percent').nativeLayout.context,'percent');
+});
 test('config defaults and configuration labels are English while user text is preserved',()=>{
  assert.equal(get(defaultConfig(),'language'),'en');assert.ok(definitions.every(d=>!/[\u3400-\u9fff]/.test(d.label)));
  const config=set(defaultConfig(),'display.customLine','列出 Codex 常用插件');assert.equal(get(config,'display.customLine'),'列出 Codex 常用插件');
