@@ -5,6 +5,15 @@ Terminal tab or PowerShell window. Both modes use the official CLI. Menus
 support English, Simplified Chinese and Traditional Chinese. Task names keep
 their original language.
 
+## Version 0.10.0
+
+Run `node bin/hud.mjs layout` from the plugin root for the local browser
+editor. Drag native fields within or between rows, change visibility and
+colors, and preview a working or idle chat at different widths. Context now
+occupies one field. The default shows the used percentage, with optional
+bar, remaining, token and combined formats. See the
+[layout guide](docs/statusline-preview.md#edit-the-native-layout).
+
 ## Version 0.9.0
 
 The plugin provides **Codex HUD** in the local Codex CLI 0.178.0

@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {packagedBackendPath} from './backend-version.js';
+import {validateLayout} from './statusline-layout.js';
 
 export type Config = Record<string, unknown>;
 export interface Definition {
@@ -105,6 +106,7 @@ export function validateConfig(value:unknown):Config {
  inspect(value);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Configuration must be a JSON object');
  if(Buffer.byteLength(JSON.stringify(value))>65536)throw new Error('Configuration exceeds 64 KiB');
  const config=merge(defaultConfig(),value as Config);
+ if(config.nativeLayout!==undefined)validateLayout(config.nativeLayout);
  for(const group of ['display','gitStatus','colors','terminal'])if(!config[group]||typeof config[group]!=='object'||Array.isArray(config[group]))throw new Error('Invalid configuration group: '+group);
  for(const d of defs) {
   const v=get(config,d.key);if(d.choices){if(!d.choices.includes(v))throw new Error('Invalid option: '+d.key);continue;}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Codex HUD · Layout</title>
+ <link rel="icon" href="/icon.svg">
+ <link rel="stylesheet" href="editor.css">
+ <script src="editor.js" defer></script>
+</head>
+<body>
+ <header><div class="wrap top">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="currentColor"/><path d="M10 11l6 6-6 6M20 12h6m-6 6h4m-4 6h6" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Codex HUD</div>
+  <span class="nav" data-t="title"></span>
+  <select id="locale" aria-label="Language"><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option><option value="en">English</option></select>
+  <button id="reset" data-t="reset"></button>
+  <button id="save" class="primary" disabled data-t="save"></button>
+ </div></header>
+ <main class="wrap">
+  <section class="screen">
+   <div class="screenTop">
+    <h2><i></i><span data-t="preview"></span></h2>
+    <span class="sample" data-t="sample"></span>
+    <div class="seg"><button id="idle" data-t="idle"></button><button id="work" data-t="work"></button></div>
+    <select id="width" aria-label="Columns"><option>42</option><option>80</option><option selected>120</option><option>160</option></select>
+   </div>
+   <div id="display" aria-live="polite"></div>
+  </section>
+  <div class="grid">
+   <section class="panel board">
+    <div class="head"><h2 data-t="layout"></h2><button id="undo" disabled data-t="undo"></button></div>
+    <p data-t="hint"></p>
+    <div id="rows"></div>
+    <div class="global">
+     <label><span data-t="length"></span><input id="length" type="range" min="2" max="20"><output id="bars"></output></label>
+     <label><span data-t="separator"></span><input type="text" id="separator" maxlength="4" autocomplete="off"></label>
+    </div>
+   </section>
+   <aside class="panel">
+    <div class="head"><h2 id="field"></h2><label class="toggle"><input id="show" type="checkbox"><span data-t="visible"></span></label></div>
+    <div id="controls">
+     <label><span data-t="row"></span><select id="row"></select></label>
+     <div class="move"><button id="left" data-t="left"></button><button id="right" data-t="right"></button></div>
+    </div>
+    <div id="formats"><h3 data-t="format"></h3><div id="choices"></div></div>
+    <div class="palette"><label><span data-t="color"></span><input id="color" type="color"><code id="hex"></code></label><button id="clearColor" data-t="inherit"></button></div>
+    <p id="note"></p>
+   </aside>
+  </div>
+  <footer><span id="msg" role="status"></span><span data-t="local"></span></footer>
+ </main>
+</body>
+</html>

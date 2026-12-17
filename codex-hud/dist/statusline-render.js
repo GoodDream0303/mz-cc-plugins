@@ -1,3 +1,4 @@
+import { defaultLayout, visibleFields } from './statusline-layout.js';
 import { defaultConfig, get } from './config.js';
 import { displayWidth, sanitize, truncate } from './terminal-text.js';
 import { toolCategory } from './tool-details.js';
@@ -36,15 +37,15 @@ function nativeColor(color) {
     const rgb = color >= 232 ? Array(3).fill(8 + (color - 232) * 10) : [ramp[Math.floor(index / 36)], ramp[Math.floor(index / 6) % 6], ramp[index % 6]];
     return '#' + rgb.map(n => n.toString(16).padStart(2, '0')).join('');
 }
-function bar(config, value, compact) {
+function bar(config, value, size) {
     const glyph = (key, fallback) => {
         const v = label(get(config, 'colors.' + key), 2);
         return v.length <= 4 && displayWidth(v) === 1 ? v : fallback;
     };
-    const size = compact ? 4 : 8, n = Math.round(Math.max(0, Math.min(100, value)) * size / 100);
+    const n = Math.round(Math.max(0, Math.min(100, value)) * size / 100);
     return glyph('barFilled', '█').repeat(n) + glyph('barEmpty', '░').repeat(size - n);
 }
-function quota(window, now, config, compact, t) {
+function quota(window, now, config, layout, t) {
     const minutes = window.window_minutes, used = window.used_percent;
     if (!valid(minutes) || !minutes || !valid(used))
         return;
@@ -54,12 +55,13 @@ function quota(window, now, config, compact, t) {
     if (used < pref(minutes >= 10080 ? 'sevenDayThreshold' : 'usageThreshold'))
         return;
     const period = minutes % 1440 === 0 ? minutes / 1440 + 'd' : minutes % 60 === 0 ? minutes / 60 + 'h' : minutes + 'm';
-    const left = pref('usageValue') === 'remaining', value = left ? Math.max(0, 100 - used) : used;
-    const graph = pref('usageBarEnabled') && !pref('usageCompact') ? ' ' + bar(config, value, compact) : '';
-    const usage = period + ' ' + Number(value.toFixed(1)) + '%' + (left ? t(' left', '剩余', '剩餘') : '') + graph;
+    const left = layout.limits === 'remaining' || layout.limits === 'barRemaining', value = left ? Math.max(0, 100 - used) : used;
+    const graph = layout.limits.startsWith('bar') ? ' ' + bar(config, value, layout.barLength) : '';
+    const number = layout.limits === 'bar' ? '' : ' ' + Number(value.toFixed(1)) + '%' + (left ? t(' left', '剩余', '剩餘') : '');
+    const usage = period + number + graph;
     const at = window.resets_at;
     const reset = valid(at) ? at * 1000 <= now ? t('pending', '待刷新') : formatTime(at * 1000, now, config) : '';
-    return { usage, reset: reset ? period + ' ' + reset : '', tone: used >= 90 ? 'critical' : used >= 70 ? 'usageWarning' : 'usage' };
+    return { usage, period, reset, tone: used >= 90 ? 'critical' : used >= 70 ? 'usageWarning' : 'usage' };
 }
 function formatTime(at, now, config) {
     const t = translate(config), delta = Math.round(Math.abs(at - now) / 60000);
@@ -96,49 +98,48 @@ function toolLabel(tool, t) {
     const category = toolCategory(tool.name);
     return category === 'command' ? t('command', '命令') : category === 'script' ? t('script', '脚本', '腳本') : t('tool', '工具');
 }
-function activity(snapshot, active, now, config, compact) {
+function activity(snapshot, active, now, config, compact, show, fields) {
     const { agents, todos, turnStartedAt } = snapshot;
-    const t = translate(config), on = (key) => get(config, 'display.' + key);
-    const fields = [];
+    const t = translate(config);
     const tools = snapshot.tools.filter(tool => {
         if (turnStartedAt !== undefined && tool.startedAt !== undefined && tool.startedAt < turnStartedAt)
             return false;
         return tool.status === 'running' ? active : tool.finishedAt !== undefined && now - tool.finishedAt >= 0 && now - tool.finishedAt <= 60000;
     });
-    const progress = active && on('showProgress') ? label(snapshot.progress?.message || snapshot.progress?.step, compact ? 20 : 36) : '';
+    const progress = active && show.progress ? label(snapshot.progress?.message || snapshot.progress?.step, compact ? 20 : 36) : '';
     if (progress)
-        fields.push({ value: progress, tone: 'progress' });
-    if (on('showTools') && tools.length) {
+        fields.set('progress', { value: progress, tone: 'progress' });
+    if (show.tools && tools.length) {
         const running = tools.filter(x => x.status === 'running');
         const failed = tools.filter(x => x.status === 'failed');
         const current = running.at(-1) ?? failed.at(-1) ?? tools.at(-1);
         const status = { running: '◐', failed: '✗', cancelled: '⊘', done: '✓' }[current.status];
         const value = t('Tools', '工具') + ' ' + running.length + '/' + tools.length + ' ' + status + ' ' + toolLabel(current, t) + (failed.length ? ' !' + failed.length : '');
-        fields.push({ value, tone: failed.length ? 'critical' : running.length ? 'active' : 'inactive' });
+        fields.set('tools', { value, tone: failed.length ? 'critical' : running.length ? 'active' : 'inactive' });
     }
-    if (on('showAgents') && agents.length) {
+    if (show.agents && agents.length) {
         const live = agents.filter(a => a.status === 'running' || a.status === 'starting').length;
         const failed = agents.filter(a => a.status === 'failed').length;
-        fields.push({ value: t('Agents', '子代理') + ' ' + live + '/' + agents.length + (failed ? ' !' + failed : ''), tone: failed ? 'critical' : live ? 'active' : 'inactive' });
+        fields.set('agents', { value: t('Agents', '子代理') + ' ' + live + '/' + agents.length + (failed ? ' !' + failed : ''), tone: failed ? 'critical' : live ? 'active' : 'inactive' });
     }
-    if (on('showTodos') && todos.length)
-        fields.push({ value: t('Tasks', '待办', '待辦') + ' ' + todos.filter(x => x.status === 'completed').length + '/' + todos.length, tone: 'heading' });
-    return fields;
+    if (show.todos && todos.length)
+        fields.set('todos', { value: t('Tasks', '待办', '待辦') + ' ' + todos.filter(x => x.status === 'completed').length + '/' + todos.length, tone: 'heading' });
 }
-function line(fields, config, color, compact) {
+function line(fields, config, color, layout) {
     const children = [];
     let remaining = get(config, 'maxWidth') || Infinity;
-    const separator = compact ? ' · ' : ' │ ';
-    for (const { value, tone } of fields) {
+    const separator = layout.separator ? ' ' + layout.separator + ' ' : ' ';
+    const gap = displayWidth(separator);
+    for (const { value, tone, override } of fields) {
         if (!value)
             continue;
-        const available = remaining - (children.length ? 3 : 0);
+        const available = remaining - (children.length ? gap : 0);
         if (available <= 0)
             break;
         const shown = Number.isFinite(available) ? truncate(value, available) : value;
         if (children.length)
             children.push(separator);
-        const props = color ? { color: nativeColor(get(config, 'colors.' + tone)) } : {};
+        const props = color ? { color: override ?? nativeColor(get(config, 'colors.' + tone)) } : {};
         children.push({ type: 'text', props, children: [shown] });
         remaining = available - displayWidth(shown);
         if (shown !== value)
@@ -155,106 +156,105 @@ export function renderStatusline(state, now = Date.now(), color = !process.env.N
     const items = state?.config?.statusline_items;
     const selected = (name) => Array.isArray(items) && items.includes(name);
     const compact = get(config, 'lineLayout') === 'compact' || (get(config, 'maxWidth') || Infinity) < 80;
-    const identity = [], usage = [], activityRow = [];
+    const fields = new Map();
+    const layout = config.nativeLayout ?? defaultLayout(config);
+    const show = visibleFields(config, items);
     const snapshot = extras.snapshot?.sessionId === thread.id ? extras.snapshot : undefined;
     const context = thread.usage?.context, total = thread.usage?.total;
     const used = context?.used_percentage;
     const counts = count(context?.used_tokens) + ' / ' + count(context?.context_window_size);
-    const showBar = pref('showContextBar'), mode = pref('contextValue');
-    const hasPct = valid(used) && used <= 100;
-    if (showBar || selected('context-used') || selected('context-remaining')) {
-        const left = showBar ? mode === 'remaining' : selected('context-remaining');
-        const value = hasPct ? (left ? 100 - used : used) : undefined;
+    if (show.context) {
+        // The HUD and Codex can both request context. Resolve one format before
+        // producing any fields, even if several built-in context items are selected.
+        let mode = layout.context;
+        if (!config.nativeLayout && !pref('showContextBar')) {
+            mode = selected('context-remaining') ? 'remaining' : selected('context-used') ? 'percent' : 'tokens';
+        }
+        const left = mode === 'remaining';
+        const value = valid(used) && used <= 100 ? (left ? 100 - used : used) : undefined;
         const pct = value === undefined ? '—' : value + '%' + (left ? t(' left', '剩余', '剩餘') : '');
-        const amount = mode === 'tokens' && showBar ? counts : mode === 'both' && showBar ? pct + ' (' + counts + ')' : pct;
-        const tone = hasPct && used >= pref('contextCriticalThreshold') ? 'critical' : hasPct && used >= pref('contextWarningThreshold') ? 'warning' : 'context';
-        identity.push({ value: t('CTX', '上下文') + ' ' + amount, tone });
-        if (showBar && value !== undefined)
-            identity.push({ value: bar(config, value, compact), tone });
+        const graph = value === undefined ? '—' : bar(config, value, layout.barLength);
+        const amount = mode === 'tokens' ? counts : mode === 'both' ? pct + ' (' + counts + ')' :
+            mode === 'bar' ? graph : mode === 'barPercent' && value !== undefined ? graph + ' ' + pct : pct;
+        const tone = valid(used) && used >= pref('contextCriticalThreshold') ? 'critical' : valid(used) && used >= pref('contextWarningThreshold') ? 'warning' : 'context';
+        fields.set('context', { value: t('CTX', '上下文') + ' ' + amount, tone });
     }
     const status = label(thread.agent?.state, 12);
     const states = new Map([['working', t('working', '处理中', '處理中')], ['ready', t('ready', '就绪', '就緒')], ['starting', t('starting', '启动中', '啟動中')],
         ['waiting', t('waiting', '等待中')], ['thinking', t('thinking', '思考中')]]);
-    identity.splice(showBar && hasPct ? 1 : identity.length, 0, { value: states.get(status) ?? (status || '—'), tone: 'active' }, { value: '#' + id.slice(-8), tone: 'heading' });
-    const project = new Map();
-    if (pref('showModel') || selected('model') || selected('model-with-reasoning')) {
+    fields.set('status', { value: states.get(status) ?? (status || '—'), tone: 'active' });
+    fields.set('thread', { value: '#' + id.slice(-8), tone: 'heading' });
+    if (show.model) {
         const raw = label(pref('modelOverride') || thread.model?.display_name, 32) || 'Codex';
         const model = pref('modelFormat') === 'full' ? raw : raw.replace(/\s*\([^)]*context[^)]*\)/gi, '').trim();
         const effort = label(thread.model?.reasoning_level, 10);
         const symbol = new Map([['low', '◔'], ['medium', '◑'], ['high', '◕'], ['xhigh', '●']]).get(effort) ?? '◑';
         const suffix = !effort || !pref('showEffortLevel') && !selected('model-with-reasoning') ? '' : pref('effortFormat') === 'symbol' ? symbol :
             pref('showEffortLevel') && pref('effortFormat') === 'full' ? symbol + ' ' + effort : effort;
-        project.set('model', { value: model + (suffix ? ' ' + suffix : ''), tone: 'model' });
+        fields.set('model', { value: model + (suffix ? ' ' + suffix : ''), tone: 'model' });
     }
     const cwd = thread.workspace?.cwd;
-    if (typeof cwd === 'string' && (pref('showProject') || selected('current-dir') || selected('project-name'))) {
+    if (typeof cwd === 'string' && show.project) {
         const levels = get(config, 'pathLevels');
         const folder = levels === 'full' ? cwd : cwd.replaceAll('\\', '/').split('/').filter(Boolean).slice(-levels).join('/') || cwd;
-        project.set('project', { value: label(folder, levels === 'full' ? 64 : 24), tone: 'project' });
+        fields.set('project', { value: label(folder, levels === 'full' ? 64 : 24), tone: 'project' });
     }
     const git = snapshot && snapshot.cwd === cwd ? extras.git : undefined;
-    if (git && get(config, 'gitStatus.enabled')) {
+    if (git && show.git) {
         const branch = label(git.branch.replace(/^No commits yet on /, ''), 18) + (get(config, 'gitStatus.showDirty') && git.dirty ? '*' : '');
         const ahead = get(config, 'gitStatus.showAheadBehind') ? (git.ahead ? ' ↑' + git.ahead : '') + (git.behind ? ' ↓' + git.behind : '') : '';
         const stats = get(config, 'gitStatus.showFileStats') ? ' !' + git.modified + ' +' + git.added + ' ?' + git.untracked : '';
         const warn = get(config, 'gitStatus.pushWarningThreshold'), critical = get(config, 'gitStatus.pushCriticalThreshold');
-        project.set('git', { value: branch + ahead + stats, tone: critical && git.ahead >= critical ? 'critical' : warn && git.ahead >= warn ? 'warning' : 'gitBranch' });
+        fields.set('git', { value: branch + ahead + stats, tone: critical && git.ahead >= critical ? 'critical' : warn && git.ahead >= warn ? 'warning' : 'gitBranch' });
     }
-    if (pref('showSessionName') || selected('thread-name') || selected('thread-title'))
-        project.set('sessionName', { value: label(thread.name, 26), tone: 'heading' });
-    if (selected('permissions'))
-        project.set('permissions', { value: label(thread.permissions?.display_name, 20), tone: 'label' });
-    if (pref('showProvider'))
-        project.set('provider', { value: label(pref('providerName') || thread.model?.provider, 20), tone: 'label' });
-    if (pref('showCodexVersion'))
-        project.set('version', { value: label(state?.app?.cli_version, 16), tone: 'label' });
-    for (const key of new Set([...get(config, 'projectLineOrder'), ...project.keys()])) {
-        const field = project.get(key);
-        if (field?.value)
-            identity.push(field);
-    }
+    if (show.sessionName)
+        fields.set('sessionName', { value: label(thread.name, 26), tone: 'heading' });
+    if (show.permissions)
+        fields.set('permissions', { value: label(thread.permissions?.display_name, 20), tone: 'label' });
+    if (show.provider)
+        fields.set('provider', { value: label(pref('providerName') || thread.model?.provider, 20), tone: 'label' });
+    if (show.version)
+        fields.set('version', { value: label(state?.app?.cli_version, 16), tone: 'label' });
     const limits = state?.account?.rate_limits;
     const limit = Array.isArray(limits) ? limits.find(item => item?.limit_id === 'codex') : undefined;
-    if (pref('showUsage')) {
-        const quotas = [limit?.primary_limit, limit?.secondary_limit].map(w => w ? quota(w, now, config, compact, t) : undefined).filter(q => q !== undefined);
-        for (const [i, q] of quotas.entries())
-            usage.push({ value: (!i && !compact ? t('Limits ', '额度 ', '額度 ') : '') + q.usage, tone: q.tone });
-        if (!limit && (pref('showFiveHourUsage') || pref('showSevenDayUsage')))
-            usage.push({ value: t('Limits —', '额度 —', '額度 —'), tone: 'label' });
-        if (pref('showResetLabel')) {
-            const resets = quotas.map(q => q.reset).filter(Boolean);
+    if (show.limits || show.reset) {
+        const quotas = [limit?.primary_limit, limit?.secondary_limit].map(w => w ? quota(w, now, config, layout, t) : undefined).filter(q => q !== undefined);
+        if (quotas.length) {
+            const tone = quotas.some(q => q.tone === 'critical') ? 'critical' : quotas.some(q => q.tone === 'usageWarning') ? 'usageWarning' : 'usage';
+            fields.set('limits', { value: (compact ? '' : t('Limits ', '额度 ', '額度 ')) + quotas.map(q => q.usage).join(' · '), tone });
+            const resets = quotas.filter(q => q.reset).map(q => quotas.length === 1 && show.limits ? q.reset : q.period + ' ' + q.reset);
             if (resets.length)
-                usage.push({ value: t('Reset ', '重置 ') + resets.join(' · '), tone: 'label' });
+                fields.set('reset', { value: t('Reset ', '重置 ') + resets.join(' · '), tone: 'label' });
         }
+        else if (!limit)
+            fields.set('limits', { value: t('Limits —', '额度 —', '額度 —'), tone: 'label' });
     }
-    if ((showBar && mode !== 'both' && mode !== 'tokens' && !compact) || selected('used-tokens') || selected('context-window-size'))
-        usage.push({ value: t('Window ', '窗口 ', '視窗 ') + counts, tone: 'context' });
     const last = snapshot?.latest;
     const tokens = (input, cached, output) => t('in ', '输入 ', '輸入 ') + count(input) + t(' cache ', ' 缓存 ', ' 快取 ') + count(cached) + t(' out ', ' 输出 ', ' 輸出 ') + count(output);
-    if (last && pref('showTokenBreakdown'))
-        usage.push({ value: t('Last ', '最近 ') + tokens(last.input, last.cached, last.output), tone: 'label' });
+    if (last && show.last)
+        fields.set('last', { value: t('Last ', '最近 ') + tokens(last.input, last.cached, last.output), tone: 'label' });
     if (snapshot)
-        activityRow.push(...activity(snapshot, snapshot.status === 'working' && isActive(thread), now, config, compact));
-    if (pref('showSessionTokens'))
-        activityRow.push({ value: t('Session ', '会话 ', '會話 ') + tokens(total?.total_input_tokens, total?.cache_read_input_tokens, total?.output_tokens), tone: 'label' });
+        activity(snapshot, snapshot.status === 'working' && isActive(thread), now, config, compact, show, fields);
+    if (show.session)
+        fields.set('session', { value: t('Session ', '会话 ', '會話 ') + tokens(total?.total_input_tokens, total?.cache_read_input_tokens, total?.output_tokens), tone: 'label' });
     if (snapshot) {
         const start = Date.parse(snapshot.startedAt ?? ''), response = Date.parse(snapshot.lastResponseAt ?? '');
-        if (pref('showDuration') && Number.isFinite(start))
-            activityRow.push({ value: t('Duration ', '时长 ', '時長 ') + Math.max(0, Math.floor((now - start) / 60000)) + 'm', tone: 'label' });
-        if (pref('showSessionStartDate') && Number.isFinite(start))
-            activityRow.push({ value: t('Started ', '开始 ', '開始 ') + formatTime(start, now, config), tone: 'label' });
-        if (pref('showLastResponseAt') && Number.isFinite(response))
-            activityRow.push({ value: t('Last response ', '最后响应 ', '最後回應 ') + formatTime(response, now, config), tone: 'label' });
-        if (pref('showCompactions'))
-            activityRow.push({ value: t('Compactions ', '压缩 ', '壓縮 ') + snapshot.compactions, tone: 'label' });
+        if (show.duration && Number.isFinite(start))
+            fields.set('duration', { value: t('Duration ', '时长 ', '時長 ') + Math.max(0, Math.floor((now - start) / 60000)) + 'm', tone: 'label' });
+        if (show.started && Number.isFinite(start))
+            fields.set('started', { value: t('Started ', '开始 ', '開始 ') + formatTime(start, now, config), tone: 'label' });
+        if (show.response && Number.isFinite(response))
+            fields.set('response', { value: t('Last response ', '最后响应 ', '最後回應 ') + formatTime(response, now, config), tone: 'label' });
+        if (show.compactions)
+            fields.set('compactions', { value: t('Compactions ', '压缩 ', '壓縮 ') + snapshot.compactions, tone: 'label' });
     }
     const custom = label(pref('customLine'), 64);
-    if (custom) {
-        const field = { value: custom, tone: 'custom' };
-        if (pref('customLinePosition') === 'first')
-            identity.unshift(field);
-        else
-            activityRow.push(field);
-    }
-    return { type: 'col', props: { gap: 0 }, children: [identity, usage, activityRow].filter(row => row.length).map(row => line(row, config, color, compact)) };
+    if (custom)
+        fields.set('custom', { value: custom, tone: 'custom' });
+    const rows = layout.rows.map(keys => keys.flatMap(key => {
+        const field = fields.get(key);
+        return show[key] && field?.value ? [{ ...field, override: layout.colors[key] }] : [];
+    }));
+    const children = rows.filter(row => row.length).map(row => line(row, config, color, layout));
+    return children.length ? { type: 'col', props: { gap: 0 }, children } : null;
 }

@@ -7,6 +7,7 @@ import os from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {StatuslineData} from '../dist/statusline-data.js';
 import {SessionReader} from '../dist/reader.js';
+import {defaultLayout,validateLayout} from '../dist/statusline-layout.js';
 import {validateConfig} from '../dist/config.js';
 import {displayWidth} from '../dist/terminal-text.js';
 import {renderStatusline} from '../dist/statusline-render.js';
@@ -32,7 +33,8 @@ test('three native rows preserve the reported percentage, rate windows and cumul
  for(const row of tree.children){assert.equal(row.props.maxLines,1);assert.ok(row.children[0].props.color);}
  const [status,limits,tokens]=tree.children.map(plain);
  assert.match(status,/CTX 6%.*working.*#12345678.*Model high.*示例.*构建与测试/);
- assert.match(limits,/5h 32\.5%.*7d 101%.*Reset 5h 1h 15m.*7d 2d 2h.*40\.7k.*475\.0k/);
+ assert.match(limits,/5h 32\.5%.*7d 101%.*Reset 5h 1h 15m.*7d 2d 2h/);
+ assert.doesNotMatch(limits,/Window|40\.7k|475\.0k/);
  assert.doesNotMatch(limits,/99%/);
  assert.match(tokens,/Session in 3\.0k.*cache 512.*out 40/);
  assert.match(plain(renderStatusline({thread,account},4500000)),/5h pending/);
@@ -193,7 +195,7 @@ test('native display honors both Chinese locales, custom bars, color thresholds 
     showSessionName:true,showResetLabel:false}});
   const tree=renderStatusline({thread:options,account},0,true,{},config);
   const content=plain(tree);
-  assert.match(content,/上下文 20%.*#12345678.*\+\+------.*构建与测试.*5h 67\.5%/);
+  assert.match(content,/上下文 20%.*#12345678.*构建与测试.*5h 67\.5%.*\+\+\+\+\+---/);
   assert.match(content,language==='zh-Hant'?/處理中.*額度.*會話.*快取/:/处理中.*额度.*会话.*缓存/);
   assert.doesNotMatch(content,/7d|重置|Session|Model/);
   assert.equal(tree.children[0].children[0].props.color,'#ff8700');
@@ -244,4 +246,37 @@ test('packaged provider is discoverable and modes only change future pane startu
  assert.equal(read().host.autoStart,'enabled');assert.equal(read().startup.enabled,false);
  assert.equal(read().language,first.language);assert.deepEqual(read().future,first.future);
  assert.equal(fs.existsSync(path.join(root,'config.toml')),false);
+});
+
+test('Codex context selectors resolve to one native field in all formats, even after moving or hiding it',()=>{
+ const state={thread,config:{statusline_items:['context-remaining','used-tokens','context-used','context-window-size']}};
+ const layout=defaultLayout(settings);
+ const text=plain(renderStatusline(state,0,false,{},settings));
+ assert.match(text,/CTX 6% │ working/);
+ assert.doesNotMatch(text,/Window|40\.7k|475\.0k|[█░]/);
+ layout.rows[0].shift();layout.rows[2].unshift('context');
+ layout.barLength=5;layout.separator='→';layout.colors.context='#123abc';
+ const values={percent:'CTX 6%',remaining:'CTX 94% left',tokens:'CTX 40.7k / 475.0k',bar:'CTX ░░░░░',barPercent:'CTX ░░░░░ 6%',both:'CTX 6% (40.7k / 475.0k)'};
+ for(const [mode,value]of Object.entries(values)){
+  layout.context=mode;
+  const config=validateConfig({...settings,nativeLayout:layout});
+  const tree=renderStatusline(state,0,true,{},config);
+  assert.equal(plain(tree).split('CTX').length,2);
+  const last=tree.children.at(-1).children;
+  assert.equal(plain(last[0]),value);
+  assert.equal(last[0].props.color,'#123abc');
+  assert.equal(last[1],' → ');
+  assert.doesNotMatch(plain(tree),/Window/);
+ }
+ layout.visibility.context=false;
+ assert.doesNotMatch(plain(renderStatusline(state,0,false,{},{...settings,nativeLayout:layout})),/CTX|Window|475\.0k/);
+ layout.rows[0].push('context');
+ assert.throws(()=>validateLayout(layout),/Invalid native/);
+});
+
+test('weekly-only quota displays the period once and respects the quota style',()=>{
+ const weekly={rate_limits:[{limit_id:'codex',secondary_limit:{window_minutes:10080,used_percent:63,resets_at:86400}}]};
+ const layout=defaultLayout(settings);layout.limits='percent';
+ const limits=plain(renderStatusline({thread,account:weekly},0,true,{},{...settings,nativeLayout:layout}).children[1]);
+ assert.equal(limits,'Limits 7d 63% │ Reset 1d 0h');
 });

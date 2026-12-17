@@ -1,6 +1,6 @@
 {
   "name": "codex-hud",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Native Codex status line and optional independent Windows HUD panes.",
   "author": {
     "name": "mzzhu2"

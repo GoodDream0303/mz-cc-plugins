@@ -3,6 +3,7 @@ import {stat,readFile} from 'node:fs/promises';
 import {configPath,defaultConfig,get,loadConfig,validateConfig} from './config.js';
 import {renderStatusline,isActive} from './statusline-render.js';
 import {StatuslineData} from './statusline-data.js';
+import {visibleFields} from './statusline-layout.js';
 
 // This process only observes the repository. Avoid optional index refresh writes.
 process.env.GIT_OPTIONAL_LOCKS='0';
@@ -40,7 +41,7 @@ type Params={name?:string;uri?:string;_meta?:{'com.openai/codex-statusline-state
 function respond(method:string,params:Params){
  switch(method){
   case 'initialize':return {result:{
-   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'0.9.0'}
+   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'0.10.0'}
   }};
   case 'ping':return {result:{}};
   case 'tools/list':return {result:{tools:[tool]}};
@@ -54,8 +55,8 @@ function respond(method:string,params:Params){
    const state=params._meta?.['com.openai/codex-statusline-state']??null;
    void refreshConfig();
    const pane=!!process.env.MZ_HUD_ORIGIN;
-   const git=get(config,'gitStatus.enabled'),agents=get(config,'display.showAgents');
-   const needLog=git||agents||['showTools','showTodos','showProgress','showTokenBreakdown','showDuration','showSessionStartDate','showLastResponseAt','showCompactions'].some(key=>get(config,'display.'+key));
+   const fields=visibleFields(config),{git,agents}=fields;
+   const needLog=git||agents||['tools','todos','progress','last','duration','started','response','compactions'].some(key=>fields[key]);
    if(pane||!needLog)data.close();
    const extras=pane||!needLog?{}:data.read(state?.thread?.id,state?.thread?.workspace?.cwd,isActive(state?.thread),git,agents);
    const lang=get(config,'language');

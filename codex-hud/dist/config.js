@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { packagedBackendPath } from './backend-version.js';
+import { validateLayout } from './statusline-layout.js';
 const defs = [];
 function def(key, value, section, extra = {}) {
     const english = key.split('.').at(-1).replace(/^show(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -130,6 +131,8 @@ export function validateConfig(value) {
     if (Buffer.byteLength(JSON.stringify(value)) > 65536)
         throw new Error('Configuration exceeds 64 KiB');
     const config = merge(defaultConfig(), value);
+    if (config.nativeLayout !== undefined)
+        validateLayout(config.nativeLayout);
     for (const group of ['display', 'gitStatus', 'colors', 'terminal'])
         if (!config[group] || typeof config[group] !== 'object' || Array.isArray(config[group]))
             throw new Error('Invalid configuration group: ' + group);

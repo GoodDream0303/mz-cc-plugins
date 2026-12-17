@@ -5,9 +5,12 @@ description: Use when the user wants to choose HUD fields, layout, colors, prese
 
 Resolve the plugin root two directories above this skill folder; call `node "<plugin-root>/bin/hud.mjs"`.
 
-Native mode shares display settings with the full pane. The menu preview
-shows the pane layout. See the [native display guide](../../docs/statusline-preview.md)
-for field priorities, screen limits and mode switching.
+For visual native layout editing, run `node "<plugin-root>/bin/hud.mjs" layout`.
+Leave the process running while the user edits. Closing the browser tab stops
+the local service. The browser uses simulated data and saves only on request.
+Context is one movable field with selectable formats. The terminal menu
+still previews the pane. See the [native display guide](../../docs/statusline-preview.md)
+for layout overrides, screen limits and mode switching.
 
 For specific changes, inspect `config show`, apply `config set <dotted-key> <JSON-value>`, and verify the resulting config. Preserve unrelated values. The HUD reloads valid changes automatically.
 

@@ -1,4 +1,4 @@
-# Native status line in Codex HUD 0.9.0
+# Native status line in Codex HUD 0.10.0
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
@@ -26,6 +26,35 @@ moves a live chat or changes hook trust. If a hosted chat inherits the custom
 provider, it shows a short reminder to switch to Default instead of displaying
 a second HUD. The MCP process may still be started by Codex when not selected.
 
+## Edit the native layout
+
+![Layout editor with a synthetic weekly quota and one context field](native-layout.png)
+
+Run `node bin/hud.mjs layout` from the plugin root. The editor opens in
+the default Windows browser. Use `--no-open` to print the local URL or
+`--config FILE` to work with an isolated HUD configuration. The service
+listens only on loopback. Closing the tab ends it after a short delay.
+
+Drag fields across three rows or select a field and use the row selector
+and move buttons. Select **Show** to override its automatic visibility.
+Adjust the color, separator and bar length, then **Save layout**. Undo and
+Reset affect the draft. Settings are stored under `nativeLayout` in the HUD
+configuration. Unsaved edits do not change the live HUD. If another program
+has saved changes, reload the page before editing again.
+
+Context appears once even when Codex selects several context items. Choose
+used percentage, remaining percentage, token counts, a bar, a bar with the
+percentage, or percentage with counts. The separate Last and Session fields
+measure request and cumulative usage. Rate limits have their own display
+formats. With only a weekly window the HUD shows its period once.
+
+The preview uses the native renderer, a synthetic thread, example Codex
+identity settings, sample Git state and a weekly limit. It never reads
+conversation logs. The language selector changes the editor interface.
+The HUD language and terminal palette still control the actual footer.
+Explicit field colors override threshold colors. `NO_COLOR` disables styling.
+Fields with no data can disappear. Empty rows collapse.
+
 ## Display settings
 
 Use `configure` or `config set` with the same settings file as the pane.
@@ -35,13 +64,13 @@ CLI and server share `CODEX_HOME`.
 
 - `language` supports English, Simplified Chinese and Traditional Chinese.
   Task names, commentary, model names and host permission labels are preserved.
-- Row one prioritizes context, run state and the last eight characters of
+- By default row one prioritizes context, run state and the last eight characters of
   the thread ID. Model, directory, thread name and permissions can follow the
   corresponding Codex status items. Enabling the HUD identity fields adds
-  them even if omitted from the built-in selection. Set both sources to hide
-  a shared field. Git uses the branch display flags, dirty mark, ahead/behind,
+  them even if omitted from the built-in selection. Hide a shared field in
+  the editor to suppress both sources. Git uses the branch display flags, dirty mark, ahead/behind,
   file statistics and thresholds. Project fields follow `projectLineOrder`.
-- Row two displays quota windows, resets, context counts and the latest
+- Row two displays quota windows, resets and the latest
   request. Context and quota bars respect configured colors, glyphs,
   percentage/remaining modes and thresholds. `NO_COLOR` suppresses explicit
   styling. `lineLayout=compact` uses shorter bars and progress snippets.
@@ -52,8 +81,7 @@ CLI and server share `CODEX_HOME`.
   (60 seconds, up to 64 retained calls). One operation is shown with its
   status. MCP calls use a generic label. Agents count active versus tracked,
   tasks count completed versus planned and `!N` counts failures. Optional
-  cumulative usage, timing and compaction fields follow. The three groups
-  have fixed positions. Paging, per-item lists, merged or right-aligned
+  cumulative usage, timing and compaction fields follow. Paging, per-item lists, merged or right-aligned
   groups, geometry and pane keyboard shortcuts remain pane features.
 
 ## Data and verification
@@ -68,7 +96,7 @@ skips discovery. Missing values appear as `—` or are omitted. A resumed chat
 can have totals before quotas arrive.
 
 For synthetic checks run
-`node --test --test-concurrency=1 test/statusline.test.mjs`. For integration
+`node --test --test-concurrency=1 test/statusline.test.mjs test/layout-editor.test.mjs`. For integration
 use an isolated CLI home and a synthetic model. Check separate thread suffixes
 in the same directory, resume by full ID, change language while active, then
 narrow to 42 columns and restore the window.
