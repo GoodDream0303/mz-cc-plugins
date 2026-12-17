@@ -4,13 +4,36 @@ import {randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 import {get,loadConfig,saveConfig,validateConfig,type Config} from './config.js';
-import {defaultLayout,validateLayout,visibleFields} from './statusline-layout.js';
+import {defaultLayout,validateLayout,visibleFields,type NativeLayout} from './statusline-layout.js';
 import {renderStatusline} from './statusline-render.js';
 import {displayWidth,truncate} from './terminal-text.js';
 import {emptySnapshot} from './types.js';
 
 const sampleItems=['model-with-reasoning','current-dir','thread-name','permissions','used-tokens','context-remaining'];
-function preview(config:Config,working:boolean,width:number){
+export const fieldLabels:Record<string,string[]>={
+ context:['上下文','上下文','Context'],thread:['会话 ID','會話 ID','Thread ID'],model:['模型与推理','模型與推理','Model & effort'],
+ status:['运行状态','執行狀態','Run state'],project:['目录','目錄','Directory'],git:['Git 分支','Git 分支','Git branch'],
+ sessionName:['会话名称','會話名稱','Thread name'],permissions:['权限','權限','Permissions'],provider:['模型提供方','模型提供者','Provider'],
+ version:['版本','版本','Version'],limits:['额度','額度','Rate limits'],resetTime:['重置时间','重置時間','Reset time'],
+ last:['最近请求','最近請求','Last request'],progress:['公开进度','公開進度','Progress'],tools:['工具','工具','Tools'],
+ agents:['子代理','子代理','Agents'],todos:['待办','待辦','Tasks'],session:['会话用量','會話用量','Session usage'],
+ duration:['时长','時長','Duration'],started:['开始时间','開始時間','Start time'],response:['最后响应','最後回應','Last response'],
+ compactions:['压缩次数','壓縮次數','Compactions'],custom:['自定义文本','自訂文字','Custom text'],
+ percent:['已用百分比','已用百分比','Used'],remaining:['剩余百分比','剩餘百分比','Remaining'],tokens:['Token 数','Token 數','Tokens'],
+ bar:['进度条','進度條','Bar'],barPercent:['进度条与百分比','進度條與百分比','Bar + %'],both:['百分比与 Token','百分比與 Token','% + tokens'],
+ barRemaining:['进度条与剩余','進度條與剩餘','Bar + left'],
+};
+export function layoutDraft(config:Config){
+ const defaults=defaultLayout(config);
+ return {layout:structuredClone((config.nativeLayout as NativeLayout|undefined)??defaults),defaults,
+  labels:fieldLabels,visible:visibleFields({...config,nativeLayout:undefined},sampleItems),language:config.language,custom:!!get(config,'display.customLine')};
+}
+export function saveLayout(file:string,original:Config,next:Config):boolean {
+ if(!isDeepStrictEqual(loadConfig(file),original))return false;
+ saveConfig(file,next);
+ return true;
+}
+export function preview(config:Config,working:boolean,width:number){
  const now=Date.now(),id='example-2f441a8e',cwd='C:/projects/atlas';
  const state={
   app:{cli_version:'0.178.0'},config:{statusline_items:sampleItems},
@@ -74,11 +97,7 @@ export async function openLayoutEditor(file:string,open=true){
   clearTimeout(timer);
   timer=setTimeout(close,url==='/close'?2500:120000);
   if(url==='/close'||url==='/ping')return send(200,true);
-  if(url==='/init'){
-   const defaults=defaultLayout(config);
-   return send(200,{layout:config.nativeLayout??defaults,defaults,visible:visibleFields({...config,nativeLayout:undefined},sampleItems),
-    language:config.language,custom:!!get(config,'display.customLine')});
-  }
+  if(url==='/init')return send(200,layoutDraft(config));
   if(url!=='/preview'&&url!=='/save')return send(404,null);
   try{
    let body='';
@@ -91,8 +110,8 @@ export async function openLayoutEditor(file:string,open=true){
     if(!Number.isInteger(width)||width<20||width>300)return send(400,null);
     return send(200,preview(next,working===true,width));
    }
-   if(!isDeepStrictEqual(loadConfig(file),config))return send(409,null);
-   saveConfig(file,next);config=next;send(200,true);
+   if(!saveLayout(file,config,next))return send(409,null);
+   config=next;send(200,true);
   }catch{send(400,null);}
  });
  function close(){clearTimeout(timer);server.close();}

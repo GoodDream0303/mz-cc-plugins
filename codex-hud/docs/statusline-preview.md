@@ -1,4 +1,4 @@
-# Native status line in Codex HUD 0.10.0
+# Native status line in Codex HUD 0.11.0
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
@@ -27,6 +27,32 @@ provider, it shows a short reminder to switch to Default instead of displaying
 a second HUD. The MCP process may still be started by Codex when not selected.
 
 ## Edit the native layout
+
+### Keyboard editor
+
+In a Codex chat run `$codex-hud:hud-layout` to open a separate interactive
+terminal for the keyboard editor. Codex keeps its own input and
+`/statusline` picker. In an interactive PowerShell, use
+`node bin/hud.mjs layout --terminal` from the plugin root to edit in place.
+Piped input is rejected. The browser and keyboard editors share the same
+draft format, preview and save checks. Only S writes the keyboard draft.
+
+| Keys | Action |
+|---|---|
+| Up / Down | Select a field, scrolling as needed |
+| Left / Right | Cycle formats for context or rate limits and show the field |
+| Space | Toggle visibility |
+| Minus / Plus | Move earlier or later in the row |
+| Tab / Shift+Tab | Move to the end of the next or previous row |
+| C | Cycle the field color through a palette and back to the default |
+| [ / ] | Shorten or lengthen bars |
+| Comma | Cycle separators |
+| V | Toggle idle and working previews |
+| U / R | Undo or reset the draft |
+| S | Save and exit |
+| Q / Escape / Ctrl+C | Discard and exit |
+
+### Browser editor
 
 ![Layout editor with a synthetic weekly quota and one context field](native-layout.png)
 
@@ -96,7 +122,7 @@ skips discovery. Missing values appear as `—` or are omitted. A resumed chat
 can have totals before quotas arrive.
 
 For synthetic checks run
-`node --test --test-concurrency=1 test/statusline.test.mjs test/layout-editor.test.mjs`. For integration
+`node --test --test-concurrency=1 test/statusline.test.mjs test/layout-editor.test.mjs test/terminal-layout.test.mjs`. For integration
 use an isolated CLI home and a synthetic model. Check separate thread suffixes
 in the same directory, resume by full ID, change language while active, then
 narrow to 42 columns and restore the window.

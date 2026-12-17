@@ -8,18 +8,7 @@ const words={
  undo:['撤销','復原','Undo'],length:['进度条长度','進度條長度','Bar length'],separator:['分隔符','分隔符','Separator'],
  row:['所在行','所在行','Row'],visible:['显示','顯示','Show'],left:['← 左移','← 左移','← Earlier'],right:['右移 →','右移 →','Later →'],
  format:['显示方式','顯示方式','Display format'],color:['字段颜色','欄位色彩','Field color'],inherit:['跟随主题','跟隨主題','Use default'],
- barRemaining:['进度条与剩余','進度條與剩餘','Bar + left'],
  local:['仅本机 · 关闭页面后服务退出','僅本機 · 關閉頁面後服務退出','Local only · Close this tab to stop the editor'],
- context:['上下文','上下文','Context'],thread:['会话 ID','會話 ID','Thread ID'],model:['模型与推理','模型與推理','Model & effort'],
- status:['运行状态','執行狀態','Run state'],project:['目录','目錄','Directory'],git:['Git 分支','Git 分支','Git branch'],
- sessionName:['会话名称','會話名稱','Thread name'],permissions:['权限','權限','Permissions'],provider:['模型提供方','模型提供者','Provider'],
- version:['版本','版本','Version'],limits:['额度','額度','Rate limits'],resetTime:['重置时间','重置時間','Reset time'],
- last:['最近请求','最近請求','Last request'],progress:['公开进度','公開進度','Progress'],tools:['工具','工具','Tools'],
- agents:['子代理','子代理','Agents'],todos:['待办','待辦','Tasks'],session:['会话用量','會話用量','Session usage'],
- duration:['时长','時長','Duration'],started:['开始时间','開始時間','Start time'],response:['最后响应','最後回應','Last response'],
- compactions:['压缩次数','壓縮次數','Compactions'],custom:['自定义文本','自訂文字','Custom text'],
- percent:['已用百分比','已用百分比','Used'],remaining:['剩余百分比','剩餘百分比','Remaining'],tokens:['Token 数','Token 數','Tokens'],
- bar:['进度条','進度條','Bar'],barPercent:['进度条与百分比','進度條與百分比','Bar + %'],both:['百分比与 Token','百分比與 Token','% + tokens'],
  one:['上下文只占一个位置，切换样式会替换原来的显示。','上下文只佔一個位置，切換樣式會取代原來的顯示。','Context appears once. Changing format replaces its contents.'],
  dynamic:['仅在有数据时显示。预览使用示例会话，颜色以终端主题为准。','僅在有資料時顯示。預覽使用範例會話，色彩依終端主題而定。','Shown when data is available. Actual colors depend on the terminal theme.'],
  edited:['有未保存的更改','有未儲存的變更','Unsaved changes'],saved:['已保存，HUD 将自动刷新','已儲存，HUD 將自動更新','Saved · HUD refreshes automatically'],
@@ -158,6 +147,7 @@ function render(){
 }
 async function start(){
  initial=await api('init');
+ Object.assign(words,initial.labels);
  layout=initial.layout;persisted=JSON.stringify(layout);
  $('locale').onchange=()=>{lang=languages.indexOf($('locale').value);render();};
  $('idle').onclick=()=>{working=false;render();};

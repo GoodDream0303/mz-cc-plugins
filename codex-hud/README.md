@@ -5,6 +5,15 @@ Terminal tab or PowerShell window. Both modes use the official CLI. Menus
 support English, Simplified Chinese and Traditional Chinese. Task names keep
 their original language.
 
+## Version 0.11.0
+
+Use `$codex-hud:hud-layout` in Codex to open the keyboard layout editor
+in a dedicated terminal. To edit directly in an interactive PowerShell,
+run `node bin/hud.mjs layout --terminal` from the plugin root.
+Use arrows to select a field or format, Space to show or hide, minus/plus
+to reorder and Tab to move to the next row. S saves and Q cancels.
+The browser editor remains available through `node bin/hud.mjs layout`.
+
 ## Version 0.10.0
 
 Run `node bin/hud.mjs layout` from the plugin root for the local browser

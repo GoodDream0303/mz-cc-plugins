@@ -5,7 +5,11 @@ description: Use when the user wants to choose HUD fields, layout, colors, prese
 
 Resolve the plugin root two directories above this skill folder; call `node "<plugin-root>/bin/hud.mjs"`.
 
-For visual native layout editing, run `node "<plugin-root>/bin/hud.mjs" layout`.
+For keyboard layout editing from Codex, use [hud-layout](../hud-layout/SKILL.md).
+From an interactive shell, `node "<plugin-root>/bin/hud.mjs" layout --terminal`
+opens the same layout in the current terminal.
+
+For browser layout editing, run `node "<plugin-root>/bin/hud.mjs" layout`.
 Leave the process running while the user edits. Closing the browser tab stops
 the local service. The browser uses simulated data and saves only on request.
 Context is one movable field with selectable formats. The terminal menu

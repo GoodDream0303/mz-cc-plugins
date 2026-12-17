@@ -311,6 +311,11 @@ export async function main(args=process.argv.slice(2)):Promise<void>{
   case 'once':return watch(rest,true);
   case 'list':{const sessions=await listSessions(option(rest,'--sessions-root')??path.join(codexHome(),'sessions'));for(const s of sessions)if(!s.parentId)console.log(s.id+'  '+sanitize(s.cwd));return;}
   case 'layout':{
+   if(rest.includes('--terminal')){
+    if(rest.includes('--no-open'))throw Error('Choose --terminal or --no-open');
+    const {editTerminalLayout}=await import('./terminal-layout.js');
+    await editTerminalLayout(configFile(rest));return;
+   }
    const {openLayoutEditor}=await import('./layout-editor.js');
    await openLayoutEditor(configFile(rest),!rest.includes('--no-open'));return;
   }
@@ -342,7 +347,7 @@ export async function main(args=process.argv.slice(2)):Promise<void>{
   }
   case 'stop':{const id=option(rest,'--launch');if(!id||!/^[a-f0-9-]{36}$/i.test(id))throw new Error('stop --launch <launch ID>');requestStop(path.join(runtimeRoot(configFile(rest)),id+'.json'));console.log('HUD stop requested; Codex keeps running');return;}
   case 'help':case '--help':case '-h':
-   console.log('mz-codex-hud\n  layout [--no-open]\n  mode native|pane\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nChoose Codex HUD or Default status line in /statusline. All commands accept --config FILE.');return;
+   console.log('mz-codex-hud\n  layout [--terminal | --no-open]\n  mode native|pane\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nChoose Codex HUD or Default status line in /statusline. All commands accept --config FILE.');return;
   default:throw new Error('Unknown command: '+command);
  }
 }

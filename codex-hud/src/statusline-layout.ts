@@ -7,8 +7,8 @@ const rows=[
  ['progress','tools','agents','todos','session','duration','started','response','compactions','custom']
 ];
 const keys=new Set(rows.flat());
-const formats=['percent','remaining','tokens','bar','barPercent','both'] as const;
-const quotaFormats=['percent','remaining','bar','barPercent','barRemaining'] as const;
+export const formats=['percent','remaining','tokens','bar','barPercent','both'] as const;
+export const quotaFormats=['percent','remaining','bar','barPercent','barRemaining'] as const;
 export interface NativeLayout {
  rows:string[][];
  visibility:Record<string,boolean>;

@@ -5,8 +5,8 @@ const rows = [
     ['progress', 'tools', 'agents', 'todos', 'session', 'duration', 'started', 'response', 'compactions', 'custom']
 ];
 const keys = new Set(rows.flat());
-const formats = ['percent', 'remaining', 'tokens', 'bar', 'barPercent', 'both'];
-const quotaFormats = ['percent', 'remaining', 'bar', 'barPercent', 'barRemaining'];
+export const formats = ['percent', 'remaining', 'tokens', 'bar', 'barPercent', 'both'];
+export const quotaFormats = ['percent', 'remaining', 'bar', 'barPercent', 'barRemaining'];
 export function validateLayout(value) {
     const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const invalid = () => { throw new Error('Invalid native status line layout'); };
