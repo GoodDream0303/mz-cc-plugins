@@ -29,20 +29,28 @@ export class SessionReader {
  private imageRecord?:ImageRecord;
  private canonicalTools=new Set<string>();private canonicalActions=new Set<string>();private processTools=new Map<string,string>();private pollTargets=new Map<string,string>();
  constructor(public readonly file:string,public readonly sessionId:string){this.snapshot=emptySnapshot(sessionId);this.agents=new AgentTracker(this.snapshot.agents,sessionId);}
+ private matchedHeader?:boolean;
+ get verifiedSession():boolean{return this.matchedHeader===true&&!this.mismatch;}
  agentActivityAt(id:string):number|undefined{return this.agents.activityAt(id);}
  agentTiming(id:string):{startedAt?:number;endedAt?:number}{return this.agents.timing(id);}
- private reset(){this.offset=0;this.carry='';this.decoder=new StringDecoder('utf8');this.snapshot=emptySnapshot(this.sessionId);this.agents=new AgentTracker(this.snapshot.agents,this.sessionId);this.mismatch=false;this.absolute=false;this.discard=false;this.canonicalCompleted.clear();this.canonicalTools.clear();this.canonicalActions.clear();this.processTools.clear();this.pollTargets.clear();this.prefix=undefined;this.checkpoint=undefined;this.imageRecord=undefined;}
+ private reset(){this.matchedHeader=undefined;this.offset=0;this.carry='';this.decoder=new StringDecoder('utf8');this.snapshot=emptySnapshot(this.sessionId);this.agents=new AgentTracker(this.snapshot.agents,this.sessionId);this.mismatch=false;this.absolute=false;this.discard=false;this.canonicalCompleted.clear();this.canonicalTools.clear();this.canonicalActions.clear();this.processTools.clear();this.pollTargets.clear();this.prefix=undefined;this.checkpoint=undefined;this.imageRecord=undefined;}
  private isUnusedOverflow(line:string):boolean {
   // FileChange completion events carry diffs that the HUD does not use.
   // Match the Codex writer's record header before inspecting the large body.
   return !this.imageRecord&&line.length>MAX_LINE&&FILE_CHANGE_COMPLETION.test(line.slice(0,512));
  }
  private line(line:string){
+  const first=this.matchedHeader===undefined;
+  if(first)this.matchedHeader=false;
   if(this.discard){this.discard=false;this.imageRecord=undefined;return;}
   if(this.isUnusedOverflow(line))return;
   const image=this.imageRecord??(line.length>MAX_LINE?new ImageRecord(MAX_LINE):undefined);this.imageRecord=undefined;
   if(image){image.write(line);const projected=image.finish();if(projected===undefined){this.error('oversized record ignored');return;}line=projected;}
-  try{this.apply(JSON.parse(line));}catch{/* a partially damaged record does not invalidate earlier telemetry */}
+  try{
+   const record=JSON.parse(line);
+   if(first)this.matchedHeader=record?.type==='session_meta'&&record.payload?.id===this.sessionId;
+   this.apply(record);
+  }catch{/* a partially damaged record does not invalidate earlier telemetry */}
  }
  private async unchanged(hash:(start:number,length:number)=>Promise<string>):Promise<boolean>{
   for(const point of [this.prefix,this.checkpoint])if(point&&await hash(point.start,point.length)!==point.digest)return false;

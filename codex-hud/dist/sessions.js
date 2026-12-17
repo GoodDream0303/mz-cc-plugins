@@ -51,7 +51,8 @@ async function readFiles(files, validate) {
     // Preserve enumeration order when mtimes tie, regardless of read completion order.
     return sessions.filter((value) => value !== undefined).sort((a, b) => b.modified - a.modified);
 }
-export async function listSessions(root = path.join(codexHome(), 'sessions')) {
+export async function listSessions(root = path.join(codexHome(), 'sessions'), rolloutId) {
+    const suffix = rolloutId ? '-' + rolloutId + '.jsonl' : '.jsonl';
     const files = [];
     async function visit(dir) {
         let entries;
@@ -69,7 +70,7 @@ export async function listSessions(root = path.join(codexHome(), 'sessions')) {
             const file = path.join(dir, entry.name);
             if (entry.isDirectory())
                 await visit(file);
-            else if (entry.name.endsWith('.jsonl'))
+            else if (entry.name.endsWith(suffix))
                 files.push(file);
         }
     }

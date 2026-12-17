@@ -5,6 +5,10 @@ description: Use when the user wants to choose HUD fields, layout, colors, prese
 
 Resolve the plugin root two directories above this skill folder; call `node "<plugin-root>/bin/hud.mjs"`.
 
+Native mode shares display settings with the full pane. The menu preview
+shows the pane layout. See the [native display guide](../../docs/statusline-preview.md)
+for field priorities, screen limits and mode switching.
+
 For specific changes, inspect `config show`, apply `config set <dotted-key> <JSON-value>`, and verify the resulting config. Preserve unrelated values. The HUD reloads valid changes automatically.
 
 For a browsable menu, run `configure` in an interactive Windows Terminal, not a piped tool subprocess. Its preview, save and cancel actions operate separately from the Codex input pane.

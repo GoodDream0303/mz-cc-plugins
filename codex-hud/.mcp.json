@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "mz-codex-hud": {
+      "command": "node",
+      "args": ["./dist/statusline-server.js"],
+      "cwd": ".",
+      "env_vars": ["CODEX_HOME", "LOCALAPPDATA", "MZ_HUD_CONFIG_FILE", "MZ_HUD_ORIGIN", "NO_COLOR"]
+    }
+  }
+}

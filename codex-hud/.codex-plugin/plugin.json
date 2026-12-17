@@ -1,7 +1,7 @@
 {
   "name": "codex-hud",
-  "version": "0.8.8",
-  "description": "Independent per-Codex HUDs for PowerShell tabs and windows.",
+  "version": "0.9.0",
+  "description": "Native Codex status line and optional independent Windows HUD panes.",
   "author": {
     "name": "mzzhu2"
   },
@@ -10,8 +10,9 @@
   "onboardingSkill": "./skills/hud-setup/SKILL.md",
   "interface": {
     "displayName": "Codex HUD",
-    "shortDescription": "Multiline Windows Terminal status",
+    "shortDescription": "Native status line or detailed Windows pane",
     "category": "Developer Tools"
   },
-  "hooks": "./hooks/hooks.json"
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json"
 }

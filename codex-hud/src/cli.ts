@@ -311,6 +311,17 @@ export async function main(args=process.argv.slice(2)):Promise<void>{
   case 'once':return watch(rest,true);
   case 'list':{const sessions=await listSessions(option(rest,'--sessions-root')??path.join(codexHome(),'sessions'));for(const s of sessions)if(!s.parentId)console.log(s.id+'  '+sanitize(s.cwd));return;}
   case 'configure':await configure(configFile(rest),preview);return;
+  case 'mode':{
+   const mode=rest[0];
+   if(mode!=='native'&&mode!=='pane')throw Error('mode native|pane [--config FILE]');
+   const file=configFile(rest),config=loadConfig(file);
+   const next=mode==='native'?'disabled':'enabled';
+   if(get(config,'host.autoStart')!==next)saveConfig(file,set(config,'host.autoStart',next));
+   console.log(mode==='native'
+    ?'Pane auto-start disabled. In a new local Codex session select Codex HUD under /statusline.'
+    :'Pane auto-start enabled. Select Default status line under /statusline and use a new session in an initialized PowerShell.');
+   return;
+  }
   case 'config':{
    const file=configFile(rest);if(rest[0]==='set'){if(!rest[1]||rest[2]===undefined)throw new Error('config set <key> <JSON value>');let value:unknown=rest[2];try{value=JSON.parse(rest[2]);}catch{}saveConfig(file,set(loadConfig(file),rest[1],value));console.log('Saved '+rest[1]);}
    else console.log(JSON.stringify(loadConfig(file),null,2));return;
@@ -327,7 +338,7 @@ export async function main(args=process.argv.slice(2)):Promise<void>{
   }
   case 'stop':{const id=option(rest,'--launch');if(!id||!/^[a-f0-9-]{36}$/i.test(id))throw new Error('stop --launch <launch ID>');requestStop(path.join(runtimeRoot(configFile(rest)),id+'.json'));console.log('HUD stop requested; Codex keeps running');return;}
   case 'help':case '--help':case '-h':
-   console.log('mz-codex-hud\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nNative statusline is unchanged. All commands accept --config FILE.');return;
+   console.log('mz-codex-hud\n  mode native|pane\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nChoose Codex HUD or Default status line in /statusline. All commands accept --config FILE.');return;
   default:throw new Error('Unknown command: '+command);
  }
 }

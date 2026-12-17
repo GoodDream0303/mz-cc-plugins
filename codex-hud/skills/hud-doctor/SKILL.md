@@ -3,6 +3,12 @@ name: hud-doctor
 description: Use when the passive Codex HUD cannot open its pane, locate the selected session, or read configuration.
 ---
 
+For the native footer, check Node 20+ on PATH, the enabled `mz-codex-hud`
+entry in `codex mcp list` and provider selection in `/statusline`. Limit
+output to that server's name and status. Use `config show` for the display
+settings. A new local chat can load the provider without a trusted hook.
+The backend and host checks below describe pane mode.
+
 Resolve the plugin root two directories above this skill folder. Run
 `node "<plugin-root>/bin/hud.mjs" doctor`. If Node is missing, use the
 PowerShell-first `bin/setup.ps1` prerequisite report. Only build an explicitly

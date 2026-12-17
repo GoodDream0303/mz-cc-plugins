@@ -5,6 +5,10 @@ description: Use when the current configured Codex conversation has a missing or
 
 # Open the current HUD
 
+For the native footer use `/statusline` → Choose a status line provider →
+Codex HUD in an unhosted local chat. If this is a mode change, follow
+[hud-setup](../hud-setup/SKILL.md). The commands below apply only to a pane.
+
 This is the manual open/reopen entry. It reuses a verified live HUD or opens the
 missing HUD for this conversation. First-time initialization belongs to
 [hud-setup](../hud-setup/SKILL.md); do not rewrite profiles or preferences here.

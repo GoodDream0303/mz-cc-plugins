@@ -1,9 +1,22 @@
 # Codex HUD
 
-An independent companion HUD for each simultaneously running Codex in PowerShell
-WT tabs or separate PowerShell windows. The official CLI and native statusline
-remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
-task names retain their original language.
+Choose a native Codex footer or a detailed companion pane for each Windows
+Terminal tab or PowerShell window. Both modes use the official CLI. Menus
+support English, Simplified Chinese and Traditional Chinese. Task names keep
+their original language.
+
+## Version 0.9.0
+
+The plugin provides **Codex HUD** in the local Codex CLI 0.178.0
+`/statusline` picker. From the installed plugin root run
+`node bin/hud.mjs mode native`, then choose that provider in a new chat.
+This disables future pane startup and uses up to three native rows. Node 20+
+on PATH is required. The native footer needs no PowerShell setup or hook trust.
+
+To switch back, choose **Default status line** and run
+`node bin/hud.mjs mode pane` before starting another chat in an initialized
+PowerShell. Updates preserve existing preferences and do not switch modes.
+See [mode switching, settings and measurements](docs/statusline-preview.md).
 
 ## Version 0.8.8
 
@@ -329,6 +342,8 @@ Existing ordinary PowerShell Codex processes cannot be moved retroactively into
 psmux. Apply setup to future launches, then verify the actual multi-session flow.
 
 ## Installation and one-time PowerShell setup
+
+The following setup is specific to **pane mode**.
 
 The target environment already has official Codex and Node 20+. Keep using
 `codex` and `codex resume <ID>`; no replacement launch command is introduced.

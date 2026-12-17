@@ -127,7 +127,7 @@ add('terminal.margin', '预留列数', '預留欄數', 4, 'Reserve four columns 
 add('startup.enabled', '旧版自动启动', '舊版自動啟動', false, 'Keep false while old 0.3.4 sessions exist; use exact-host auto start instead.', '仍有旧版 0.3.4 会话时保持 false；使用精确宿主自动启动。', '仍有舊版 0.3.4 會話時保持 false；使用精確宿主自動啟動。');
 add('startup.window', '旧版目标窗口', '舊版目標視窗', 'last', 'Compatibility only; attachment uses the verified source pane.', '仅用于兼容；附着使用已验证的来源面板。', '僅用於相容；附著使用已驗證的來源面板。');
 add('host.psmuxPath', '便携 psmux 路径', '可攜式 psmux 路徑', 'C:/tools/psmux/psmux.exe', 'Use an existing verified portable executable at this absolute path; no installation is performed.', '使用此绝对路径下已存在并核验的便携程序；设置路径不会安装程序。', '使用此絕對路徑下已存在並核驗的可攜式程式；設定路徑不會安裝程式。');
-add('host.autoStart', '精确宿主自动启动', '精確宿主自動啟動', 'enabled', 'enabled: exact-host startup on; disabled: off; inherit: follow the legacy enabled preference.', 'enabled：启用精确宿主启动；disabled：关闭；inherit：遵循旧版 enabled 偏好。', 'enabled：啟用精確宿主啟動；disabled：關閉；inherit：遵循舊版 enabled 偏好。');
+add('host.autoStart', '窗格自动启动', '窗格自動啟動', 'disabled', 'For native HUD, disable pane startup and choose Codex HUD in /statusline. For a pane, enable startup and choose Default status line.', '原生模式选 disabled，在 /statusline 选择 Codex HUD。窗格模式选 enabled，恢复默认状态栏。', '原生模式選 disabled，在 /statusline 選擇 Codex HUD。窗格模式選 enabled，恢復預設狀態列。');
 const reasons = {
     forceMaxWidth: text('Rendering respects actual viewport width.', '渲染遵守实际窗口宽度。', '呈現遵守實際視窗寬度。'),
     'display.showSkills': text('Reliable active-Skill events are unavailable.', '没有可靠的活跃技能事件。', '沒有可靠的活躍技能事件。'),

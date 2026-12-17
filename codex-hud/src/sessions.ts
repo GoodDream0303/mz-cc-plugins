@@ -27,10 +27,11 @@ async function readFiles(files:readonly string[],validate?:(file:string)=>Promis
  // Preserve enumeration order when mtimes tie, regardless of read completion order.
  return sessions.filter((value):value is SessionInfo=>value!==undefined).sort((a,b)=>b.modified-a.modified);
 }
-export async function listSessions(root=path.join(codexHome(),'sessions')):Promise<SessionInfo[]>{
+export async function listSessions(root=path.join(codexHome(),'sessions'),rolloutId?:string):Promise<SessionInfo[]>{
+ const suffix=rolloutId?'-'+rolloutId+'.jsonl':'.jsonl';
  const files:string[]=[];
  async function visit(dir:string){let entries;try{entries=await fs.readdir(dir,{withFileTypes:true});}catch(e){if(['ENOENT','EACCES','EPERM'].includes((e as NodeJS.ErrnoException).code??''))return;throw e;}
-  for(const entry of entries){if(entry.isSymbolicLink())continue;const file=path.join(dir,entry.name);if(entry.isDirectory())await visit(file);else if(entry.name.endsWith('.jsonl'))files.push(file);}
+  for(const entry of entries){if(entry.isSymbolicLink())continue;const file=path.join(dir,entry.name);if(entry.isDirectory())await visit(file);else if(entry.name.endsWith(suffix))files.push(file);}
  }
  await visit(root);return readFiles(files);
 }
