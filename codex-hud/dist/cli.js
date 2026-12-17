@@ -6,7 +6,6 @@ import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { configPath, defaultConfig, get, importClaude, loadConfig, saveConfig, set } from './config.js';
-import { configure } from './config-menu.js';
 import { SessionReader } from './reader.js';
 import { codexHome, findSession, listSessions } from './sessions.js';
 import { render } from './render.js';
@@ -743,9 +742,16 @@ export async function main(args = process.argv.slice(2)) {
             await openLayoutEditor(configFile(rest), !rest.includes('--no-open'));
             return;
         }
-        case 'configure':
-            await configure(configFile(rest), preview);
+        case 'configure': {
+            if (rest.includes('--plain')) {
+                const { configure } = await import('./config-menu.js');
+                await configure(configFile(rest), preview);
+                return;
+            }
+            const { openConfigCenter } = await import('./config-center.js');
+            await openConfigCenter(configFile(rest));
             return;
+        }
         case 'mode': {
             const mode = rest[0];
             if (mode !== 'native' && mode !== 'pane')
@@ -817,7 +823,7 @@ export async function main(args = process.argv.slice(2)) {
         case 'help':
         case '--help':
         case '-h':
-            console.log('mz-codex-hud\n  layout [--terminal | --no-open]\n  mode native|pane\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nChoose Codex HUD or Default status line in /statusline. All commands accept --config FILE.');
+            console.log('mz-codex-hud\n  layout [--terminal | --no-open]\n  mode native|pane\n  start [--session CURRENT_ID]\n  watch|once [--session ID] [--json] [--width N]\n  list\n  setup --profile ABSOLUTE_PATH [--initialize] [--psmux ABSOLUTE_PATH] [--enable] [--apply] [--remove]\n  configure\n  configure --plain\n  config show | config set KEY VALUE\n  import-claude [--path CONFIG] [--yes]\n  doctor\n  demo [--duration MILLISECONDS]\n  stop --launch ID\nstart opens or reopens this conversation HUD; setup performs one-time initialization.\nAutomatic opening requires the configured PowerShell host entry. SessionStart binds current telemetry.\nChoose Codex HUD or Default status line in /statusline. All commands accept --config FILE.');
             return;
         default: throw new Error('Unknown command: ' + command);
     }

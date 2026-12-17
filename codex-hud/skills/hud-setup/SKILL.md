@@ -1,9 +1,47 @@
 ---
 name: hud-setup
-description: Use when Codex HUD needs first-time initialization after installation or setup in another PowerShell host.
+description: Initialize Codex HUD, switch between native and pane modes, or open, reopen or restore the HUD in the current conversation.
 ---
 
-# Initialize Codex HUD
+# Set up or reopen Codex HUD
+
+Resolve the installed plugin root two directories above this skill. Use its
+packaged CLI. First-time onboarding and the marketplace Set up action follow
+the setup instructions below. For `$codex-hud:hud-setup start` or a request
+to open or restore the current display, follow **Reopen the current HUD**.
+Do not reinitialize a profile or change the user's preferences when reopening.
+
+## Reopen the current HUD
+
+For the native footer in a local unhosted chat, have the user reselect
+**Codex HUD** under `/statusline` → **Choose a status line provider**.
+If it is unavailable, use [hud-doctor](../hud-doctor/SKILL.md).
+
+For an existing pane host, run these commands inside the intended Codex
+conversation using the existing Node 20+ runtime.
+
+```text
+node "<plugin-root>/bin/hud.mjs" doctor
+node "<plugin-root>/bin/hud.mjs" start
+```
+
+Doctor checks prerequisites. The CLI verifies host ancestry, process birth
+times, source and HUD panes and the current thread before attachment.
+
+- Reuse a verified live HUD. Delayed telemetry alone cannot prove it exited.
+  When the previous viewer and pane are confirmed gone, open the replacement
+  in the same source host. Check the returned state and advancing heartbeat.
+- `start --session ID` is restricted to the current proven thread. Never use
+  the most recent log, a window title, a guessed PID or fabricated ancestry.
+  Accept remote TUI metadata only for a verified host with source=vscode,
+  originator=codex-tui and thread_source=user. Exclude IDE and subagent logs.
+- Without a registered host, explain the prerequisite. Offer pane setup for
+  future sessions. Never send keys to another pane, restart live chats or
+  change daemon, security, trust, sizing, clipboard or selection settings.
+- Q closes only the pane HUD. Ctrl+C does not close it. Manual attachment
+  needs no hook trust. Automatic binding uses the SessionStart hook.
+
+## Initialization and mode switching
 
 For native mode on local Codex CLI 0.178.0, use Node 20+ on PATH and run
 `node "<plugin-root>/bin/hud.mjs" mode native` when the user requests this
@@ -16,10 +54,8 @@ native summary and the detailed paged pane before choosing a path.
 
 ## Pane setup
 
-Use this skill for the one-time environment/profile setup. For a configured
-conversation whose HUD is missing or closed, use [hud-start](../hud-start/SKILL.md).
-Resolve the installed plugin root two directories above this skill; do not use a
-global npm link or build a published package.
+Use the installed copy for one-time environment/profile setup. Do not use a
+global npm link or rebuild the installed package.
 
 1. Check for an existing Node20+ runtime. If missing, explain the prerequisite and
    obtain the user's choice before installing anything or selecting a portable

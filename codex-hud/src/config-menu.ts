@@ -1,6 +1,7 @@
 import {createInterface} from 'node:readline/promises';
 import {stdin} from 'node:process';
-import {definitions,get,loadConfig,preset,saveConfig,set,type Config,type Definition} from './config.js';
+import {saveLayout} from './layout-editor.js';
+import {definitions,get,loadConfig,preferenceValue,preset,set,type Config,type Definition} from './config.js';
 import {menuLanguage,menuText,menuOptionAvailable,optionHelp,type MenuLanguage} from './menu-help.js';
 function valueText(value:unknown,language:MenuLanguage):string {
  const copy=menuText(language);return typeof value==='boolean'?(value?copy.on:copy.off):JSON.stringify(value);
@@ -15,13 +16,17 @@ function valueError(error:Error,definition:Definition,language:MenuLanguage):str
 }
 export async function configure(file:string,preview:(config:Config)=>string[]=()=>[]):Promise<boolean> {
  if(!stdin.isTTY)throw new Error('Interactive configuration requires a terminal; use config set instead');
- const rl=createInterface({input:stdin,output:process.stdout});let config=loadConfig(file);
+ const original=loadConfig(file);
+ const rl=createInterface({input:stdin,output:process.stdout});let config=original;
+ function commit(){
+  if(!saveLayout(file,original,config))throw Error('Configuration changed elsewhere. Reopen the configuration menu.');
+ }
  try {
   for(;;) {
    let language=menuLanguage(get(config,'language')),copy=menuText(language);
    console.log('\n'+copy.title);
    const answer=(await rl.question('> ')).trim().toLowerCase();
-   if(answer==='q'){console.log(copy.cancelled);return false;}if(answer==='s'){saveConfig(file,config);console.log(copy.saved);return true;}
+   if(answer==='q'){console.log(copy.cancelled);return false;}if(answer==='s'){commit();console.log(copy.saved);return true;}
    if(answer==='v'){console.log(preview(config).join('\n'));continue;}
    if(answer==='p'||answer==='n'){console.log(copy.pageOnly);continue;}
    if(answer==='6'){
@@ -35,11 +40,11 @@ export async function configure(file:string,preview:(config:Config)=>string[]=()
     console.log('['+(page+1)+'/'+pages+']');
     options.slice(page*pageSize,(page+1)*pageSize).forEach((d,index)=>{
      const detail=optionHelp(d,language);
-     console.log((page*pageSize+index+1)+'. '+detail.label+' = '+valueText(get(config,d.key),language)+' ('+d.key+')');
+     console.log((page*pageSize+index+1)+'. '+detail.label+' = '+valueText(preferenceValue(config,d.key),language)+' ('+d.key+')');
      console.log('   '+copy.example+': '+JSON.stringify(detail.example)+' → '+detail.effect);
     });
     const rawChoice=(await rl.question(copy.select)).trim().toLowerCase();if(!rawChoice)break;
-    if(rawChoice==='s'){saveConfig(file,config);console.log(copy.saved);return true;}
+    if(rawChoice==='s'){commit();console.log(copy.saved);return true;}
     if(rawChoice==='q'){console.log(copy.cancelled);return false;}
     if(rawChoice==='v'){console.log(preview(config).join('\n'));continue;}
     if(rawChoice==='n'){if(page===pages-1)console.log(copy.lastPage);else page++;continue;}
@@ -47,12 +52,12 @@ export async function configure(file:string,preview:(config:Config)=>string[]=()
     const choice=/^[1-9]\d*$/.test(rawChoice)?Number(rawChoice):NaN,d=options[choice-1];
     if(!d||choice<=page*pageSize||choice>(page+1)*pageSize){console.error(copy.invalidSelection);continue;}
     const detail=optionHelp(d,language);
-    console.log('\n'+detail.label+' ('+d.key+')');console.log(copy.current+': '+valueText(get(config,d.key),language));
+    console.log('\n'+detail.label+' ('+d.key+')');console.log(copy.current+': '+valueText(preferenceValue(config,d.key),language));
     console.log(copy.inputExample+': '+JSON.stringify(detail.example));console.log(copy.effect+': '+detail.effect);
     if(detail.choices.length)console.log(copy.choices+': '+detail.choices.map(c=>JSON.stringify(c.value)+' = '+c.label).join('; '));
     if(d.min!==undefined||d.max!==undefined)console.log(copy.range+': '+(d.min??'−∞')+'–'+(d.max??'∞'));
     try{
-     if(d.kind==='boolean')config=set(config,d.key,!get(config,d.key));
+     if(d.kind==='boolean')config=set(config,d.key,!preferenceValue(config,d.key));
      else{const raw=await rl.question(d.key+' '+copy.newValue+': ');if(!raw.trim()){console.log(copy.kept);continue;}let value:unknown=raw;try{value=JSON.parse(raw);}catch{}config=set(config,d.key,value);}
      console.log(menuText(menuLanguage(get(config,'language'))).changed);console.log(preview(config).join('\n'));
     }catch(error){console.error(valueError(error as Error,d,language));}

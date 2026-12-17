@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ConfigCenter} from '../dist/config-center.js';
+import {defaultConfig,preferenceValue,set,validateConfig} from '../dist/config.js';
+import {defaultLayout,visibleFields} from '../dist/statusline-layout.js';
+import {displayWidth} from '../dist/terminal-text.js';
+
+function fixture(config=defaultConfig()){
+ const center=new ConfigCenter(config);
+ const press=(name,input)=>center.key(input??(name.length===1?name:''),{name,meta:name==='escape'});
+ const view=()=>center.screen(115,28,false).join('\n');
+ return {config,center,press,view};
+}
+
+test('layout and general settings share one draft until save, including switching languages',()=>{
+ const {config,center,press,view}=fixture();
+ assert.match(view(),/1\. Layout editor.*8\. Browser editor/s);
+ press('return');press('right');press('right');press('tab');press('escape');
+ assert.match(view(),/CTX 78\.0k \/ 212\.0k/);
+ press('6');press('right');press('escape');
+ assert.match(view(),/配置中心.*上下文 78\.0k \/ 212\.0k/s);
+ press('1');assert.match(view(),/Token 数/);press('escape');
+ press('5');press('down');press('space');press('escape');
+ assert.doesNotMatch(view(),/7d 63%/);
+ assert.equal(press('s'),'save');
+ assert.equal(center.config.nativeLayout.rows[1].at(-1),'context');
+ assert.equal(center.config.language,'zh-Hans');
+ assert.equal(center.config.display.showSevenDayUsage,false);
+ assert.deepEqual(config,defaultConfig());
+});
+test('browser can open directly, but a draft must be saved or kept in the center',()=>{
+ assert.equal(fixture().press('8'),'browser');
+ const {press,view}=fixture();
+ press('down');press('return');press('down');press('return');
+ press('1');press('2');press('0');press('return');press('escape');
+ assert.equal(press('8'),undefined);assert.match(view(),/Unsaved changes/);
+ press('escape');press('2');assert.match(view(),/120/);
+ press('escape');press('8');assert.equal(press('s'),'browser');
+});
+test('reset appearance needs confirmation and preserves runtime and unknown preferences',()=>{
+ const original=validateConfig({language:'zh-Hant',host:{autoStart:'disabled',psmuxPath:'portable.exe'},startup:{enabled:false},maxWidth:67,future:{keep:true}});
+ const {press,center}=fixture(set(original,'nativeLayout.context','tokens'));
+ press('9');press('escape');assert.equal(center.changed,false);
+ press('9');press('y');
+ assert.equal(center.config.maxWidth,0);assert.equal(center.config.nativeLayout,undefined);
+ for(const key of ['language','host','startup','future'])assert.deepEqual(center.config[key],original[key]);
+ assert.equal(press('q'),'cancel');
+});
+test('explicit changes supersede corresponding layout overrides without resetting other preferences',()=>{
+ const base=defaultConfig(),layout=defaultLayout(base);
+ layout.context='bar';layout.visibility.model=true;layout.visibility.tools=false;
+ layout.colors={context:'#010203',tools:'#abcdef'};
+ const config=validateConfig({...base,nativeLayout:layout});
+ assert.equal(preferenceValue(config,'colors.context'),'#010203');
+ const next=set(set(set(config,'display.showModel',false),'display.contextValue','tokens'),'colors.context','cyan');
+ assert.equal(visibleFields(next,['model']).model,false);
+ assert.equal(next.nativeLayout.context,'tokens');
+ assert.equal(next.nativeLayout.visibility.tools,false);
+ assert.deepEqual(next.nativeLayout.colors,{tools:'#abcdef'});
+ assert.equal(preferenceValue(next,'colors.context'),'cyan');
+ assert.deepEqual(next.nativeLayout.rows,layout.rows);
+ assert.equal(config.nativeLayout.context,'bar');
+});
+test('all groups fit a narrow terminal, range errors keep the draft, and presets update visibility',()=>{
+ for(const language of ['en','zh-Hans','zh-Hant']){
+  const {center,press}=fixture(validateConfig({language}));
+  for(const n of '12345679'){
+   press(n);
+   const lines=center.screen(42,14,false);
+   assert.ok(lines.length<=14&&lines.every(l=>displayWidth(l)<42&&!l.includes('undefined')));
+   press('escape');
+  }
+  press('2');press('down');press('return');press('-');press('3');press('return');
+  assert.equal(center.config.maxWidth,0);
+  press('escape');press('up');press('up');press('up');press('up');press('return');
+  assert.deepEqual(Object.entries(visibleFields(center.config,['model','thread-name'])).filter(([,value])=>value).map(([key])=>key),['context']);
+ }
+});

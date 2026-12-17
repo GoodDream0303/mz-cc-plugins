@@ -1,30 +1,53 @@
 ---
 name: hud-configure
-description: Use when the user wants to choose HUD fields, layout, colors, presets, or import claude-hud display preferences.
+description: Open the Codex HUD configuration center or its keyboard or browser layout editor. Adjust fields, layout, colors, presets, limits, language and startup preferences.
 ---
 
-Resolve the plugin root two directories above this skill folder; call `node "<plugin-root>/bin/hud.mjs"`.
+# Configure Codex HUD
 
-For keyboard layout editing from Codex, use [hud-layout](../hud-layout/SKILL.md).
-From an interactive shell, `node "<plugin-root>/bin/hud.mjs" layout --terminal`
-opens the same layout in the current terminal.
+Resolve the installed plugin root two directories above this skill. With no
+arguments or a request for the configuration menu, **open the configuration
+center** in an interactive terminal. For `$codex-hud:hud-configure layout`
+or an explicit keyboard layout request, open the layout editor directly.
+Keep the current Codex chat running. Use the following PowerShell with the
+absolute root in `$pluginRoot`. Set `$layoutOnly` to `$true` for the direct
+keyboard editor and `$false` for the configuration center.
 
-For browser layout editing, run `node "<plugin-root>/bin/hud.mjs" layout`.
-Leave the process running while the user edits. Closing the browser tab stops
-the local service. The browser uses simulated data and saves only on request.
-Context is one movable field with selectable formats. The terminal menu
-still previews the pane. See the [native display guide](../../docs/statusline-preview.md)
-for layout overrides, screen limits and mode switching.
+```powershell
+$entry = Join-Path $pluginRoot 'bin/hud.mjs'
+$node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+$arguments = @(('"' + $entry + '"'))
+if ($layoutOnly) { $arguments += @('layout', '--terminal') }
+else { $arguments += 'configure' }
+if ($env:MZ_HUD_CONFIG_FILE) {
+    $arguments += @('--config', ('"' + $env:MZ_HUD_CONFIG_FILE + '"'))
+}
+Start-Process -FilePath $node -ArgumentList $arguments -WindowStyle Normal
+```
 
-For specific changes, inspect `config show`, apply `config set <dotted-key> <JSON-value>`, and verify the resulting config. Preserve unrelated values. The HUD reloads valid changes automatically.
+Report the launch and navigation keys. Do not send keystrokes to another
+terminal or wait for the user to finish. Up/Down and Enter select a category.
+1 opens the keyboard layout, 8 opens the browser. Esc goes back with the draft,
+S saves and Q cancels. Changing startup affects future chats only. The user
+chooses Codex HUD or Default status line separately in `/statusline`.
 
-For a browsable menu, run `configure` in an interactive Windows Terminal, not a piped tool subprocess. Its preview, save and cancel actions operate separately from the Codex input pane.
+In the keyboard editor, Up/Down select a field, Left/Right change its format,
+Space toggles visibility, minus/plus reorder and Tab changes rows. S saves.
+Esc cancels a direct layout session or returns to the center with its draft.
+For `$codex-hud:hud-configure browser` or a browser request use
+`node "<plugin-root>/bin/hud.mjs" layout` and leave
+the local service running until the browser closes. Both editors use the
+same settings and synthetic preview. See the [native display guide](../../docs/statusline-preview.md).
 
-The menu follows `language`: `en`, `zh-Hans` or `zh-Hant`. Layout → Language
-switches the draft immediately; Save persists it and Cancel discards it. Each
-visible option has an input/effect example. In lists, n/p followed by Enter
-changes page, v previews, s saves, q cancels, and empty Enter returns. Editing
-retains the current page. Unavailable compatibility fields stay hidden.
+For specific changes inspect `config show`, apply `config set <dotted-key>
+<JSON-value>` through the installed Node CLI, and verify the result. Keep
+unrelated values intact. Use `nativeLayout.context` or `nativeLayout.limits`
+for native formats and `nativeLayout.visibility.<field>` for individual
+fields. The HUD reloads valid changes automatically.
+
+The configuration center follows `language` (en, zh-Hans or zh-Hant).
+Use section 6 to switch languages. Use `configure --plain` only for the
+older line menu, including advanced pane settings.
 
 Quota has a master switch plus independent five-hour/seven-day switches, both
 enabled by default. Show only reported windows; do not add a five-hour placeholder

@@ -6,7 +6,7 @@ import { formats, quotaFormats } from './statusline-layout.js';
 import { colorize, displayWidth, frameUpdate, truncate, wrapFields } from './terminal-text.js';
 const palette = ['', '#64dfb6', '#64b5ff', '#c29fff', '#ff85bd', '#ff7878', '#ffce68', '#e4ecea'];
 const separators = ['│', '·', '/', '|', ''];
-function cycle(values, value, direction = 1) {
+export function cycle(values, value, direction = 1) {
     const i = values.indexOf(value);
     return values[i < 0 ? 0 : (i + direction + values.length) % values.length];
 }
@@ -23,6 +23,7 @@ export class TerminalLayout {
         this.layout = this.initial.layout;
     }
     shown(key) { return this.layout.visibility[key] ?? this.initial.visible[key]; }
+    get changed() { return this.undo.length > 0; }
     change(edit) {
         this.undo.push(structuredClone(this.layout));
         if (this.undo.length > 50)
@@ -87,7 +88,7 @@ export class TerminalLayout {
         else if (input === ',')
             this.change(() => { layout.separator = cycle(separators, layout.separator); });
     }
-    screen(columns, height, color) {
+    screen(columns, height, color, embedded = false) {
         const width = Math.max(1, columns - 1), language = menuLanguage(this.config.language);
         const lang = language === 'en' ? 2 : language === 'zh-Hant' ? 1 : 0;
         const t = (en, zh, tw = zh) => [zh, tw, en][lang];
@@ -101,7 +102,7 @@ export class TerminalLayout {
             t('↑↓ Select', '↑↓ 选择', '↑↓ 選擇'), t('←→ Format', '←→ 样式', '←→ 樣式'), t('Space Show/hide', '空格 显隐', '空格 顯隱'),
             t('−/+ Move', '−/+ 排序'), t('Tab Row', 'Tab 换行', 'Tab 換行'), t('C Color', 'C 颜色', 'C 色彩'),
             t('[] Bar', '[] 条长', '[] 條長') + ' ' + layout.barLength, t(', Separator', ', 分隔') + ' ' + (layout.separator || '∅'),
-            t('V Preview', 'V 预览', 'V 預覽'), t('U Undo', 'U 撤销', 'U 復原'), t('R Reset', 'R 重置'), t('S Save', 'S 保存', 'S 儲存'), t('Q Cancel', 'Q 取消')
+            ...(embedded ? [t('Esc Back', 'Esc 返回')] : []), t('V Preview', 'V 预览', 'V 預覽'), t('U Undo', 'U 撤销', 'U 復原'), t('R Reset', 'R 重置'), t('S Save', 'S 保存', 'S 儲存'), t('Q Cancel', 'Q 取消')
         ], width);
         if (width < 34 || height < help.length + 7) {
             return [truncate(t('Enlarge terminal · Q Cancel', '请放大终端 · Q 取消', '請放大終端 · Q 取消'), width)];
@@ -130,12 +131,10 @@ export class TerminalLayout {
         return lines.concat(help.map(text => ink(text, 'cyan')));
     }
 }
-export async function editTerminalLayout(file) {
+export async function runTerminal(draft) {
     const { stdin, stdout } = process;
     if (!stdin.isTTY || !stdout.isTTY)
-        throw Error('Use layout --terminal in an interactive terminal, or ask Codex to open hud-layout.');
-    const original = loadConfig(file), draft = new TerminalLayout(original);
-    const copy = menuText(menuLanguage(original.language));
+        throw Error('Use an interactive terminal or ask Codex to open hud-configure.');
     const raw = stdin.isRaw;
     let previous = [];
     function draw(force = false) {
@@ -152,14 +151,13 @@ export async function editTerminalLayout(file) {
         const action = draft.key(input, key);
         if (action) {
             finished = true;
-            done(action === 'save');
+            done(action);
         }
         else
             draw();
     }
-    const cancel = () => press('', { name: 'escape' });
+    const cancel = () => press('', { ctrl: true, name: 'c' });
     const resize = () => draw(true);
-    let save = false;
     try {
         emitKeypressEvents(stdin);
         stdin.setRawMode(true);
@@ -170,7 +168,7 @@ export async function editTerminalLayout(file) {
         process.on('SIGTERM', cancel);
         stdout.write('\x1b[?1049h\x1b[?25l');
         draw(true);
-        save = await result;
+        return await result;
     }
     finally {
         stdin.off('keypress', press);
@@ -182,6 +180,11 @@ export async function editTerminalLayout(file) {
         stdin.pause();
         stdout.write('\x1b[0m\x1b[?25h\x1b[?1049l');
     }
+}
+export async function editTerminalLayout(file) {
+    const original = loadConfig(file), draft = new TerminalLayout(original);
+    const copy = menuText(menuLanguage(original.language));
+    const save = await runTerminal(draft) === 'save';
     if (save && !saveLayout(file, original, { ...original, nativeLayout: draft.layout })) {
         throw Error('Configuration changed elsewhere. Reopen the layout editor to avoid overwriting it.');
     }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { packagedBackendPath } from './backend-version.js';
-import { validateLayout } from './statusline-layout.js';
+import { defaultLayout, validateLayout } from './statusline-layout.js';
 const defs = [];
 function def(key, value, section, extra = {}) {
     const english = key.split('.').at(-1).replace(/^show(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -167,7 +167,61 @@ export function validateConfig(value) {
     }
     return config;
 }
-export function set(config, key, value) { const copy = structuredClone(config); put(copy, key, value); return validateConfig(copy); }
+const fieldKeys = new Map(Object.entries({
+    'display.showModel': 'model', 'display.showProject': 'project', 'gitStatus.enabled': 'git', 'display.showSessionName': 'sessionName',
+    'display.showProvider': 'provider', 'display.showCodexVersion': 'version', 'display.showContextBar': 'context',
+    'display.showUsage': 'limits', 'display.showResetLabel': 'reset', 'display.showTokenBreakdown': 'last',
+    'display.showProgress': 'progress', 'display.showTools': 'tools', 'display.showAgents': 'agents', 'display.showTodos': 'todos',
+    'display.showSessionTokens': 'session', 'display.showDuration': 'duration', 'display.showSessionStartDate': 'started',
+    'display.showLastResponseAt': 'response', 'display.showCompactions': 'compactions'
+}));
+const fieldColors = new Map(Object.entries({
+    'colors.model': 'model', 'colors.context': 'context', 'colors.usage': 'limits', 'colors.project': 'project',
+    'colors.progress': 'progress', 'colors.gitBranch': 'git', 'colors.custom': 'custom'
+}));
+export function preferenceValue(config, key) {
+    const field = fieldKeys.get(key), color = fieldColors.get(key);
+    const layout = config.nativeLayout;
+    if (field)
+        return layout?.visibility[field] ?? get(config, key);
+    if (color)
+        return layout?.colors[color] ?? get(config, key);
+    return get(config, key);
+}
+// Resolve explicit edits at write time. Loading an older file must not rewrite
+// its layout or discard unrelated field overrides.
+export function set(config, key, value) {
+    const copy = structuredClone(config);
+    const field = fieldKeys.get(key);
+    if ((field || key.startsWith('nativeLayout.')) && !copy.nativeLayout)
+        copy.nativeLayout = defaultLayout(config);
+    put(copy, key, value);
+    const layout = copy.nativeLayout;
+    if (layout) {
+        if (field)
+            layout.visibility[field] = value;
+        if (key === 'display.showUsage')
+            layout.visibility.reset = !!value && get(copy, 'display.showResetLabel');
+        if (key === 'display.showResetLabel' && !layout.visibility.limits && !get(copy, 'display.showUsage'))
+            layout.visibility.reset = false;
+        if (key === 'display.contextValue')
+            layout.context = value;
+        if (['display.usageValue', 'display.usageBarEnabled', 'display.usageCompact'].includes(key))
+            layout.limits = defaultLayout(copy).limits;
+        const color = fieldColors.get(key);
+        if (color)
+            delete layout.colors[color];
+    }
+    return validateConfig(copy);
+}
+export function resetAppearance(base) {
+    const copy = structuredClone(base);
+    for (const d of defs)
+        if (d.key !== 'language' && d.section !== 'startup' && !d.reason)
+            put(copy, d.key, d.value);
+    delete copy.nativeLayout;
+    return validateConfig(copy);
+}
 export function configPath(environment = process.env) {
     const selected = environment.MZ_HUD_CONFIG_FILE;
     if (selected) {
@@ -221,6 +275,14 @@ export function preset(name, base = defaultConfig()) {
     const config = structuredClone(base);
     for (const d of defs.filter(d => d.key.startsWith('display.show') && d.kind === 'boolean'))
         put(config, d.key, !d.reason && (name === 'full' || ['display.showContextBar', ...(name === 'essential' ? ['display.showUsage', 'display.showFiveHourUsage', 'display.showSevenDayUsage', 'display.showSessionTokens'] : [])].includes(d.key)));
+    const layout = config.nativeLayout ?? defaultLayout(config);
+    for (const row of layout.rows)
+        for (const field of row)
+            layout.visibility[field] = name === 'full';
+    for (const [key, field] of fieldKeys)
+        if (key.startsWith('display.'))
+            layout.visibility[field] = get(config, key);
+    config.nativeLayout = layout;
     return validateConfig(config);
 }
 export function importClaude(value) {

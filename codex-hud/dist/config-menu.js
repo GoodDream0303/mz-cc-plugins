@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin } from 'node:process';
-import { definitions, get, loadConfig, preset, saveConfig, set } from './config.js';
+import { saveLayout } from './layout-editor.js';
+import { definitions, get, loadConfig, preferenceValue, preset, set } from './config.js';
 import { menuLanguage, menuText, menuOptionAvailable, optionHelp } from './menu-help.js';
 function valueText(value, language) {
     const copy = menuText(language);
@@ -23,8 +24,13 @@ function valueError(error, definition, language) {
 export async function configure(file, preview = () => []) {
     if (!stdin.isTTY)
         throw new Error('Interactive configuration requires a terminal; use config set instead');
+    const original = loadConfig(file);
     const rl = createInterface({ input: stdin, output: process.stdout });
-    let config = loadConfig(file);
+    let config = original;
+    function commit() {
+        if (!saveLayout(file, original, config))
+            throw Error('Configuration changed elsewhere. Reopen the configuration menu.');
+    }
     try {
         for (;;) {
             let language = menuLanguage(get(config, 'language')), copy = menuText(language);
@@ -35,7 +41,7 @@ export async function configure(file, preview = () => []) {
                 return false;
             }
             if (answer === 's') {
-                saveConfig(file, config);
+                commit();
                 console.log(copy.saved);
                 return true;
             }
@@ -75,14 +81,14 @@ export async function configure(file, preview = () => []) {
                 console.log('[' + (page + 1) + '/' + pages + ']');
                 options.slice(page * pageSize, (page + 1) * pageSize).forEach((d, index) => {
                     const detail = optionHelp(d, language);
-                    console.log((page * pageSize + index + 1) + '. ' + detail.label + ' = ' + valueText(get(config, d.key), language) + ' (' + d.key + ')');
+                    console.log((page * pageSize + index + 1) + '. ' + detail.label + ' = ' + valueText(preferenceValue(config, d.key), language) + ' (' + d.key + ')');
                     console.log('   ' + copy.example + ': ' + JSON.stringify(detail.example) + ' → ' + detail.effect);
                 });
                 const rawChoice = (await rl.question(copy.select)).trim().toLowerCase();
                 if (!rawChoice)
                     break;
                 if (rawChoice === 's') {
-                    saveConfig(file, config);
+                    commit();
                     console.log(copy.saved);
                     return true;
                 }
@@ -115,7 +121,7 @@ export async function configure(file, preview = () => []) {
                 }
                 const detail = optionHelp(d, language);
                 console.log('\n' + detail.label + ' (' + d.key + ')');
-                console.log(copy.current + ': ' + valueText(get(config, d.key), language));
+                console.log(copy.current + ': ' + valueText(preferenceValue(config, d.key), language));
                 console.log(copy.inputExample + ': ' + JSON.stringify(detail.example));
                 console.log(copy.effect + ': ' + detail.effect);
                 if (detail.choices.length)
@@ -124,7 +130,7 @@ export async function configure(file, preview = () => []) {
                     console.log(copy.range + ': ' + (d.min ?? '−∞') + '–' + (d.max ?? '∞'));
                 try {
                     if (d.kind === 'boolean')
-                        config = set(config, d.key, !get(config, d.key));
+                        config = set(config, d.key, !preferenceValue(config, d.key));
                     else {
                         const raw = await rl.question(d.key + ' ' + copy.newValue + ': ');
                         if (!raw.trim()) {

@@ -1,4 +1,4 @@
-# Native status line in Codex HUD 0.11.0
+# Native status line in Codex HUD 0.12.0
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
@@ -26,11 +26,44 @@ moves a live chat or changes hook trust. If a hosted chat inherits the custom
 provider, it shows a short reminder to switch to Default instead of displaying
 a second HUD. The MCP process may still be started by Codex when not selected.
 
+## Configuration center
+
+Invoke `$codex-hud:hud-configure` from a Codex chat to open a separate
+terminal, or run `node bin/hud.mjs configure` in an interactive shell.
+Choose a section with Up/Down and Enter, or press its number.
+
+| Section | Controls |
+|---|---|
+| 1 Layout editor | Native field order, visibility, formats, field colors, bars and separators |
+| 2 Display & presets | Width, directory depth, model, effort, time, custom text and presets |
+| 3 Colors & theme | Theme colors and bar glyphs |
+| 4 Git settings | Branch indicators, file statistics and thresholds |
+| 5 Limits & alerts | Quota windows, visibility thresholds and context warnings |
+| 6 Language | English, Simplified Chinese or Traditional Chinese |
+| 7 Mode & pane | Future pane startup, backend and terminal geometry |
+| 8 Browser editor | Open the same layout in a browser |
+| 9 Reset appearance | Y resets the appearance draft, keeping language, startup and backend path |
+
+Use Left/Right to change choices and Space to toggle switches. Enter edits
+text, numbers and colors. Enter again applies the value to the draft. Leave
+an input empty to keep the old value or type `""` to clear text. Esc backs out
+of the input or returns from a section with its draft. V switches between
+working and idle examples. S saves the entire draft. Q or Ctrl+C cancels it
+outside text input. At the top level Esc also cancels.
+
+Opening the browser hands editing over to it. If the draft has changed, S
+saves before opening and Esc returns without writing. Editors reject a save if
+another process changed the file. The native field editor controls visibility
+and formats. Explicit edits via `config set` to corresponding display switches
+or formats update existing overrides. Editing the theme color for an individual
+field such as context clears that field's custom color. The text menu
+`configure --plain` retains advanced pane settings and the pane preview.
+
 ## Edit the native layout
 
 ### Keyboard editor
 
-In a Codex chat run `$codex-hud:hud-layout` to open a separate interactive
+In a Codex chat run `$codex-hud:hud-configure layout` to open a separate interactive
 terminal for the keyboard editor. Codex keeps its own input and
 `/statusline` picker. In an interactive PowerShell, use
 `node bin/hud.mjs layout --terminal` from the plugin root to edit in place.
@@ -50,7 +83,8 @@ draft format, preview and save checks. Only S writes the keyboard draft.
 | V | Toggle idle and working previews |
 | U / R | Undo or reset the draft |
 | S | Save and exit |
-| Q / Escape / Ctrl+C | Discard and exit |
+| Q / Ctrl+C | Discard and exit |
+| Escape | Return with draft in the center, cancel in the standalone editor |
 
 ### Browser editor
 

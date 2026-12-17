@@ -1,6 +1,6 @@
 ---
 name: hud-doctor
-description: Use when the passive Codex HUD cannot open its pane, locate the selected session, or read configuration.
+description: Diagnose Codex HUD problems with the native status line, MCP provider, pane, session binding or configuration.
 ---
 
 For the native footer, check Node 20+ on PATH, the enabled `mz-codex-hud`

@@ -5,10 +5,25 @@ Terminal tab or PowerShell window. Both modes use the official CLI. Menus
 support English, Simplified Chinese and Traditional Chinese. Task names keep
 their original language.
 
+## Version 0.12.0
+
+Codex HUD exposes three skills.
+
+| Skill | Purpose |
+|---|---|
+| `$codex-hud:hud-setup` | Initialize, switch modes or reopen the current HUD with `start` |
+| `$codex-hud:hud-configure` | Open the configuration center, edit settings or launch an editor with `layout` or `browser` |
+| `$codex-hud:hud-doctor` | Diagnose the native footer, pane, binding and configuration |
+
+In a terminal, run `node bin/hud.mjs configure` from the installed plugin
+root. The center combines layout, display, colors, Git, limits, language,
+startup, browser editing and appearance reset.
+See [configuration center](docs/statusline-preview.md#configuration-center).
+
 ## Version 0.11.0
 
-Use `$codex-hud:hud-layout` in Codex to open the keyboard layout editor
-in a dedicated terminal. To edit directly in an interactive PowerShell,
+The keyboard layout editor is available in a dedicated terminal through
+`$codex-hud:hud-configure layout`. To edit directly in an interactive PowerShell,
 run `node bin/hud.mjs layout --terminal` from the plugin root.
 Use arrows to select a field or format, Space to show or hide, minus/plus
 to reorder and Tab to move to the next row. S saves and Q cancels.
@@ -491,7 +506,7 @@ are unchanged. No automatic model request is made for setup or self-test.
 
 ## Manual opening and initialization
 
-In the intended Codex conversation, invoke `$codex-hud:hud-start` to manually open
+In the intended Codex conversation, invoke `$codex-hud:hud-setup start` to manually open
 or reopen its HUD. This does not initialize profiles or start another Codex.
 Use `$codex-hud:hud-setup` for first-time setup; the marketplace Set up action
 routes there. Existing CLI `start` remains manual attachment and `setup` remains
@@ -507,12 +522,13 @@ closure merely from exitCode=0.
 
 ## Commands and diagnostics
 
-The interactive configuration menu follows `language`: `en` (default),
-`zh-Hans` (Simplified Chinese) or `zh-Hant` (Traditional Chinese). Open **1 Layout**,
-then **1 Language**, and enter `zh-Hans` to switch the draft menu immediately.
-Choose **s Save** to persist it or **q Cancel** to leave the saved configuration
-unchanged. The same language setting controls HUD labels; task names and custom
-text stay exactly as written.
+The configuration center follows `language`. Open **6 Language** and use the
+left and right arrows to switch between English, Simplified Chinese and
+Traditional Chinese. Esc returns with the draft. S saves all pending changes
+and Q cancels the session. The same language setting controls HUD labels.
+Task names and custom text stay exactly as written.
+
+For the original text menu and advanced pane options use `configure --plain`.
 
 Each option includes an input example and an explanation of its effect. Selecting
 an option shows its allowed values or range before editing. Enter keeps a text or

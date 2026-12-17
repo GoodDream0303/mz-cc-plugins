@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {spawn} from 'node:child_process';import {pathToFileURL} from 'node:url';import {defaultConfig,saveConfig,loadConfig,get,definitions} from '../dist/config.js';
 async function menu(file,action){
  const entry=pathToFileURL(path.resolve(import.meta.dirname,'../dist/cli.js')).href;
- const script="Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import("+JSON.stringify(entry)+");await main(['configure','--config',process.argv[1]]);";
+ const script="Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import("+JSON.stringify(entry)+");await main(['configure','--plain','--config',process.argv[1]]);";
  return new Promise((resolve,reject)=>{
   const child=spawn(process.execPath,['--input-type=module','-e',script,file],{stdio:['pipe','pipe','pipe']});let output='',errors='',phase=0;const timer=setTimeout(()=>{child.kill();reject(new Error('Menu interaction timeout: '+output));},5000);
   child.stdout.on('data',chunk=>{output+=chunk;
@@ -17,7 +17,7 @@ for(const action of ['q','s'])test('interactive menu previews an English toggle 
 });
 test('Startup menu enables exact-host opening while preserving the paused legacy flag',async t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hud-menu-host-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const file=path.join(root,'config.json'),config=defaultConfig();config.startup.enabled=false;saveConfig(file,config);
- const entry=pathToFileURL(path.resolve(import.meta.dirname,'../dist/cli.js')).href,script=`Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import(${JSON.stringify(entry)});await main(['configure','--config',process.argv[1]]);`;
+ const entry=pathToFileURL(path.resolve(import.meta.dirname,'../dist/cli.js')).href,script=`Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import(${JSON.stringify(entry)});await main(['configure','--plain','--config',process.argv[1]]);`;
  await new Promise((resolve,reject)=>{
   const child=spawn(process.execPath,['--input-type=module','-e',script,file],{stdio:['pipe','pipe','pipe']});let output='',errors='',phase=0;const timer=setTimeout(()=>{child.kill();reject(Error('Startup menu timed out'));},5000);
   child.stdout.on('data',data=>{output+=data;
@@ -32,7 +32,7 @@ test('Startup menu enables exact-host opening while preserving the paused legacy
 
 async function scriptedMenu(file,steps){
  const entry=pathToFileURL(path.resolve(import.meta.dirname,'../dist/cli.js')).href;
- const script=`Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import(${JSON.stringify(entry)});await main(['configure','--config',process.argv[1]]);`;
+ const script=`Object.defineProperty(process.stdin,'isTTY',{value:true});const {main}=await import(${JSON.stringify(entry)});await main(['configure','--plain','--config',process.argv[1]]);`;
  return new Promise((resolve,reject)=>{
   const child=spawn(process.execPath,['--input-type=module','-e',script,file],{stdio:['pipe','pipe','pipe']});let output='',errors='',cursor=0,step=0;const screens=[];
   const timer=setTimeout(()=>{child.kill();reject(Error('Scripted menu timed out at '+step+': '+output));},10000);

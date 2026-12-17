@@ -35,6 +35,10 @@ test('marketplace onboarding resolves to a shipped skill without source or build
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-onboarding-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
  for(const item of ['.codex-plugin','skills'])fs.cpSync(path.join(root,item),path.join(tmp,item),{recursive:true});
  const manifest=JSON.parse(fs.readFileSync(path.join(tmp,'.codex-plugin','plugin.json'),'utf8'));
+ const skills=path.resolve(tmp,manifest.skills);
+ const names=fs.readdirSync(skills,{recursive:true}).filter(file=>path.basename(file)==='SKILL.md')
+  .map(file=>fs.readFileSync(path.join(skills,file),'utf8').match(/^name:\s*(\S+)/m)?.[1]).sort();
+ assert.deepEqual(names,['hud-configure','hud-doctor','hud-setup']);
  assert.equal(typeof manifest.onboardingSkill,'string','marketplace setup has no onboarding target');
  const skill=path.resolve(tmp,manifest.onboardingSkill);assert.ok(skill.startsWith(tmp+path.sep));
  assert.ok(fs.statSync(skill).isFile());assert.equal(path.basename(skill),'SKILL.md');assert.equal(path.basename(path.dirname(skill)),'hud-setup','marketplace setup must not invoke the manual start skill');
@@ -43,7 +47,6 @@ test('marketplace onboarding resolves to a shipped skill without source or build
 test('package registers one quiet hook for every main-conversation start source',t=>{
  const marketplace=JSON.parse(fs.readFileSync(path.join(root,'..','.agents','plugins','marketplace.json'),'utf8'));assert.equal(marketplace.name,'mz-cc-plugins');assert.ok(marketplace.plugins.some(p=>p.name==='task-handoff'));const entry=marketplace.plugins.find(p=>p.name==='codex-hud');assert.ok(entry);assert.equal(path.resolve(root,'..',entry.source.path),root);
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'.codex-plugin','plugin.json'),'utf8'));assert.equal(manifest.hooks,'./hooks/hooks.json');const hooks=JSON.parse(fs.readFileSync(path.join(root,manifest.hooks),'utf8'));assert.deepEqual(Object.keys(hooks.hooks),['SessionStart']);const group=hooks.hooks.SessionStart[0];const matcher=new RegExp(group.matcher);for(const source of ['startup','resume','clear','fork'])assert.ok(matcher.test(source));assert.ok(!matcher.test('compact'));assert.equal(group.hooks[0].async,false);
- for(const skill of ['hud-start','hud-configure','hud-doctor'])assert.ok(fs.statSync(path.join(root,'skills',skill,'SKILL.md')).isFile());
 });
 test('package CLI can configure and render fixture telemetry with English labels and original task names',t=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-cli-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));const config=path.join(tmp,'config.json');
