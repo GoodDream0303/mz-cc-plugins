@@ -5,6 +5,12 @@ WT tabs or separate PowerShell windows. The official CLI and native statusline
 remain intact. Menus support English, Simplified Chinese and Traditional Chinese;
 task names retain their original language.
 
+## Version 0.8.8
+
+The HUD skips oversized file-change completion records silently. The file
+diffs in those records are unused by the HUD. Oversized tool results still
+follow the existing record-size and inline-image handling.
+
 ## Version 0.8.7
 
 The bundled psmux client and server wake less often in idle sessions, including

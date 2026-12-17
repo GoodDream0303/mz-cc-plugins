@@ -9,6 +9,7 @@ import {ImageRecord} from './image-record.js';
 import {sanitize,truncate} from './terminal-text.js';
 const MAX_LINE=2*1024*1024;
 const READ_CHUNK=64*1024;
+const FILE_CHANGE_COMPLETION=/^\{"timestamp":"[\d:T.Z+-]+",(?:"ordinal":\d+,)?"type":"event_msg","payload":\{"type":"item_completed",(?:"(?:thread_id|turn_id)":"[a-f0-9-]{36}",){0,2}"item":\{"type":"FileChange",/;
 const safe=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function count(v:unknown):number{return typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0;}
 function tokens(v:any):Tokens{return {input:count(v.input_tokens),cached:count(v.cached_input_tokens),output:count(v.output_tokens),reasoning:count(v.reasoning_output_tokens),total:typeof v.total_tokens==='number'?count(v.total_tokens):count(v.input_tokens)+count(v.output_tokens)};}
@@ -31,8 +32,14 @@ export class SessionReader {
  agentActivityAt(id:string):number|undefined{return this.agents.activityAt(id);}
  agentTiming(id:string):{startedAt?:number;endedAt?:number}{return this.agents.timing(id);}
  private reset(){this.offset=0;this.carry='';this.decoder=new StringDecoder('utf8');this.snapshot=emptySnapshot(this.sessionId);this.agents=new AgentTracker(this.snapshot.agents,this.sessionId);this.mismatch=false;this.absolute=false;this.discard=false;this.canonicalCompleted.clear();this.canonicalTools.clear();this.canonicalActions.clear();this.processTools.clear();this.pollTargets.clear();this.prefix=undefined;this.checkpoint=undefined;this.imageRecord=undefined;}
+ private isUnusedOverflow(line:string):boolean {
+  // FileChange completion events carry diffs that the HUD does not use.
+  // Match the Codex writer's record header before inspecting the large body.
+  return !this.imageRecord&&line.length>MAX_LINE&&FILE_CHANGE_COMPLETION.test(line.slice(0,512));
+ }
  private line(line:string){
   if(this.discard){this.discard=false;this.imageRecord=undefined;return;}
+  if(this.isUnusedOverflow(line))return;
   const image=this.imageRecord??(line.length>MAX_LINE?new ImageRecord(MAX_LINE):undefined);this.imageRecord=undefined;
   if(image){image.write(line);const projected=image.finish();if(projected===undefined){this.error('oversized record ignored');return;}line=projected;}
   try{this.apply(JSON.parse(line));}catch{/* a partially damaged record does not invalidate earlier telemetry */}
@@ -85,6 +92,11 @@ export class SessionReader {
   if(!this.imageRecord&&this.carry.length<=MAX_LINE){
    if(previous>=READ_CHUNK||this.carry.length<READ_CHUNK)return;
    if(!/[{,]\s*"image_url"\s*:\s*"data:image\//.test(this.carry))return;
+  }
+  if(this.isUnusedOverflow(this.carry)){
+   this.carry='';
+   this.discard=true;
+   return;
   }
   this.imageRecord??=new ImageRecord(MAX_LINE);
   this.imageRecord.write(this.carry);

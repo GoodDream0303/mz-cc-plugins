@@ -4,7 +4,7 @@ const record=(type,payload)=>JSON.stringify({type,payload,timestamp:'2026-11-12T
 const image=(size=800000)=>({type:'input_image',image_url:'data:image/png;base64,'+'A'.repeat(size),detail:'original'});
 const call=(id='images')=>record('response_item',{type:'custom_tool_call',call_id:id,name:'exec',input:'await tools.view_image({path:"PRIVATE"});'});
 const result=(output,id='images',extra={})=>record('response_item',{type:'custom_tool_call_output',call_id:id,output,...extra});
-function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-reader-images-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'rollout-abc.jsonl');fs.writeFileSync(file,record('session_meta',{id:'abc'})+call());return {file,reader:new SessionReader(file,'abc')};}
+function fixture(t,id='abc'){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-reader-images-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'rollout-abc.jsonl');fs.writeFileSync(file,record('session_meta',{id})+call());return {file,reader:new SessionReader(file,id)};}
 
 test('a partial inline image below the record limit releases its body and retains trailing fields',async t=>{
  const {file,reader}=fixture(t);
@@ -47,6 +47,26 @@ test('large image results retain session identity checks before accepting comple
 test('oversized text is still rejected and the next record is read',async t=>{
  const {file,reader}=fixture(t);fs.appendFileSync(file,result('PRIVATE'+'x'.repeat(3*1024*1024))+record('turn_context',{model:'after-text'}));
  const snapshot=await reader.read();assert.equal(snapshot.tools[0].status,'running');assert.deepEqual(snapshot.errors,['oversized record ignored']);assert.equal(snapshot.model,'after-text');assert.ok(!JSON.stringify(snapshot).includes('PRIVATE'));
+});
+
+test('oversized FileChange completions are skipped while later telemetry is read',async t=>{
+ const id='01a281b5-0000-7000-8000-000000000000';
+ for(const split of [false,true]){
+  const {file,reader}=fixture(t,id);
+  await reader.read();
+  const line=JSON.stringify({
+   timestamp:'2026-12-17T02:08:07.723Z',ordinal:397,type:'event_msg',
+   payload:{type:'item_completed',thread_id:id,turn_id:'01a281b5-0000-7000-8000-000000000001',
+    item:{type:'FileChange',id:'change',changes:{'example.txt':{type:'Update',unified_diff:'x'.repeat(2*1024*1024+1024)}},status:'completed'}}
+  });
+  fs.appendFileSync(file,line);
+  if(split)assert.deepEqual((await reader.read()).errors,[]);
+  fs.appendFileSync(file,'\n'+result('Script completed')+record('turn_context',{model:'after-file-change'}));
+  const snapshot=await reader.read();
+  assert.deepEqual(snapshot.errors,[]);
+  assert.equal(snapshot.tools[0].status,'done');
+  assert.equal(snapshot.model,'after-file-change');
+ }
 });
 
 test('discarding oversized text followed by large images cannot swallow the next valid record',async t=>{
