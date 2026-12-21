@@ -1,6 +1,6 @@
-const project = ['model', 'project', 'git', 'sessionName', 'permissions', 'provider', 'version'];
+export const projectFields = ['model', 'project', 'git', 'sessionName', 'permissions', 'provider', 'version'];
 const rows = [
-    ['model', 'status', 'context', 'thread', ...project.slice(1)],
+    ['model', 'status', 'context', 'thread', ...projectFields.slice(1)],
     ['limits', 'reset', 'last', 'session'],
     ['progress', 'tools', 'agents', 'todos', 'duration', 'started', 'response', 'compactions', 'custom']
 ];
@@ -38,9 +38,9 @@ export function validateLayout(value) {
 export function defaultLayout(config) {
     const display = config.display;
     const layout = rows.map(row => row.slice());
-    const order = config.projectLineOrder.filter(k => project.includes(k));
+    const order = config.projectLineOrder.filter(k => projectFields.includes(k));
     if (order.length)
-        layout[0] = ['context', 'status', 'thread', ...new Set([...order, ...project])];
+        layout[0] = ['context', 'status', 'thread', ...new Set([...order, ...projectFields])];
     if (display.customLinePosition === 'first') {
         layout[2].pop();
         layout[0].unshift('custom');

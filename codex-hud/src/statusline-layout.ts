@@ -1,8 +1,8 @@
 import type {Config} from './config.js';
 
-const project=['model','project','git','sessionName','permissions','provider','version'];
+export const projectFields=['model','project','git','sessionName','permissions','provider','version'];
 const rows=[
- ['model','status','context','thread',...project.slice(1)],
+ ['model','status','context','thread',...projectFields.slice(1)],
  ['limits','reset','last','session'],
  ['progress','tools','agents','todos','duration','started','response','compactions','custom']
 ];
@@ -41,8 +41,8 @@ export function validateLayout(value:unknown):asserts value is NativeLayout {
 export function defaultLayout(config:Config):NativeLayout {
  const display=config.display as Record<string,unknown>;
  const layout=rows.map(row=>row.slice());
- const order=(config.projectLineOrder as string[]).filter(k=>project.includes(k));
- if(order.length)layout[0]=['context','status','thread',...new Set([...order,...project])];
+ const order=(config.projectLineOrder as string[]).filter(k=>projectFields.includes(k));
+ if(order.length)layout[0]=['context','status','thread',...new Set([...order,...projectFields])];
  if(display.customLinePosition==='first'){layout[2].pop();layout[0].unshift('custom');}
  const compact=config.lineLayout==='compact'||Number(config.maxWidth)>0&&Number(config.maxWidth)<80;
  const graph=display.usageBarEnabled&&!display.usageCompact;

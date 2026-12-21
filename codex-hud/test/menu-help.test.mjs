@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {definitions,defaultConfig,set} from '../dist/config.js';
+import {definitions,editable,defaultConfig,set} from '../dist/config.js';
 
 test('every configurable option has localized help and a valid input example',async()=>{
  const module=await import('../dist/menu-help.js').catch(()=>null);
@@ -9,7 +9,7 @@ test('every configurable option has localized help and a valid input example',as
   for(const language of ['en','zh-Hans','zh-Hant']){
    const help=module.optionHelp(definition,language);
    assert.ok(help.label&&help.effect,definition.key+' has incomplete help in '+language);
-   assert.doesNotThrow(()=>set(defaultConfig(),definition.key,help.example),definition.key+' has an invalid example');
+   if(editable(definition))assert.doesNotThrow(()=>set(defaultConfig(),definition.key,help.example),definition.key+' has an invalid example');
    if(language==='en')assert.ok(!/[\u3400-\u9fff]/.test(help.label+help.effect+help.unavailable));
    else assert.match(help.label,/[\u3400-\u9fff]/,definition.key+' needs a Chinese label');
    if(definition.reason)assert.ok(help.unavailable,definition.key+' must explain its unavailable status');

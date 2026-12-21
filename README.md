@@ -34,7 +34,7 @@ codex plugin marketplace upgrade mz-cc-plugins
 codex plugin add codex-hud@mz-cc-plugins
 ```
 
-HUD 1.0.0 includes its compiled runtime and requires Node.js 20+ on PATH.
+HUD 1.0.1 includes its compiled runtime and requires Node.js 20+ on PATH.
 In a new local chat, select **Codex HUD** under `/statusline`.
 See the [upgrade notes](codex-hud/README.md#upgrading-from-0x) for older PowerShell installations.
 The Codex catalog also exposes task-handoff

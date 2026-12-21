@@ -1,4 +1,4 @@
-# Native status line in Codex HUD 1.0.0
+# Native status line in Codex HUD 1.0.1
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
@@ -41,8 +41,16 @@ saves before opening and Esc returns without writing. Editors reject a save if
 another process changed the file. The native field editor controls visibility
 and formats. Explicit edits via `config set` to corresponding display switches
 or formats update existing overrides. Editing the theme color for an individual
-field such as context clears that field's custom color. The text menu
-`configure --plain` also previews the native footer.
+field such as context clears that field's custom color.
+
+Setting `nativeLayout.context`, `nativeLayout.limits`, `nativeLayout.last`
+or `nativeLayout.session` selects a format and shows that field, just as
+in the editors. Use `nativeLayout.visibility.<field>` to hide it again.
+An explicit `display.customLinePosition` edit moves the custom text to the
+start of row one or the end of row three. `projectLineOrder` accepts unique
+project fields and moves the named fields to the first row. Other manual
+layout edits stay in place. Turning off `display.showEffortLevel` hides
+reasoning effort even if Codex requested the model with reasoning.
 
 ## Edit the native layout
 

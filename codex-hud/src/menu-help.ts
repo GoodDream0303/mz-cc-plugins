@@ -6,34 +6,13 @@ const text=(en:string,zh:string,tw=zh):Copy=>[en,zh,tw];
 function local(copy:Copy,language:MenuLanguage):string{return copy[language==='en'?0:language==='zh-Hant'?2:1];}
 export function menuLanguage(value:unknown):MenuLanguage{return value==='zh-Hans'||value==='zh-Hant'?value:'en';}
 const ui={
- title:text('Codex HUD | 1 Layout  2 Display  3 Git  4 Colors  5 Preset  v Preview  s Save  q Cancel','Codex HUD | 1 布局  2 显示  3 Git  4 颜色  5 预设  v 预览  s 保存  q 取消','Codex HUD | 1 版面  2 顯示  3 Git  4 色彩  5 預設  v 預覽  s 儲存  q 取消'),
- select:text('Select an item or command, then Enter (n next, p previous, v preview, s save, q cancel; empty returns): ','选择选项或命令后按回车（n 下一页，p 上一页，v 预览，s 保存，q 取消；直接回车返回）： ','選擇選項或命令後按 Enter（n 下一頁，p 上一頁，v 預覽，s 儲存，q 取消；直接 Enter 返回）： '),
- firstPage:text('Already on the first page; use n for the next page.','已是第一页；输入 n 后按回车进入下一页。','已是第一頁；輸入 n 後按 Enter 進入下一頁。'),
- lastPage:text('Already on the last page; use p for the previous page.','已是最后一页；输入 p 后按回车返回上一页。','已是最後一頁；輸入 p 後按 Enter 返回上一頁。'),
- pageOnly:text('Choose a section before paging; v previews the HUD.','请先进入分类再翻页；v 用于预览 HUD。','請先進入分類再翻頁；v 用於預覽 HUD。'),
- example:text('Example','示例','範例'),inputExample:text('Input example','输入示例','輸入範例'),effect:text('Effect example','效果示例','效果範例'),
- current:text('Current value','当前值','目前值'),choices:text('Allowed values','可选值','可選值'),range:text('Range','范围','範圍'),
- newValue:text('new value (Enter to keep)','新值（回车保持原值）','新值（Enter 保留原值）'),
- unavailable:text('Unavailable','不可用'),on:text('On','开启','開啟'),off:text('Off','关闭','關閉'),
- changed:text('Draft changed; Save to apply, Cancel to discard.','已修改草稿；保存后生效，取消则放弃修改。','已修改草稿；儲存後生效，取消則放棄修改。'),
- kept:text('Kept the current value.','已保留当前值。','已保留目前值。'),
+ example:text('Example','示例','範例'),
+ on:text('On','开启','開啟'),off:text('Off','关闭','關閉'),
  saved:text('Saved. Running HUDs reload automatically.','已保存，运行中的 HUD 会自动加载。','已儲存，執行中的 HUD 會自動載入。'),
  cancelled:text('Cancelled; no changes saved.','已取消，未保存修改。','已取消，未儲存修改。'),
- invalidSelection:text('Select one of the listed items.','请输入列表中的选项编号。','請輸入清單中的選項編號。'),
- preset:text('Preset (full / essential / minimal; Enter to keep): ','预设（full / essential / minimal；回车保持原值）： ','預設（full / essential / minimal；Enter 保留原值）： '),
  presetHelp:text('full: all available fields; essential: context, quota and session tokens; minimal: context only. Other settings stay unchanged.','full：所有可用显示项；essential：上下文、额度和会话 Token；minimal：仅上下文。其它设置不变。','full：所有可用顯示項；essential：上下文、額度和會話 Token；minimal：僅上下文。其他設定不變。'),
- invalidPreset:text('Choose full, essential or minimal.','请输入 full、essential 或 minimal。','請輸入 full、essential 或 minimal。'),
- invalidValue:text('Invalid value','输入值无效','輸入值無效'),outOfRange:text('Value is outside the allowed range','输入值超出允许范围','輸入值超出允許範圍'),
- invalidNumber:text('Enter a valid number within the range','请输入范围内的有效数字','請輸入範圍內的有效數字'),
- invalidArray:text('Enter a JSON array using the input example','请按输入示例填写 JSON 数组','請按輸入範例填寫 JSON 陣列'),
- invalidChoice:text('Choose one of the allowed values','请输入列出的可选值','請輸入列出的可選值')
 };
 export function menuText(language:MenuLanguage):Record<keyof typeof ui,string>{return Object.fromEntries(Object.entries(ui).map(([key,value])=>[key,local(value,language)])) as Record<keyof typeof ui,string>;}
-
-// These compatibility values have no renderer effect, even though their schema
-// accepts them. Keep their saved values, but do not offer them as working controls.
-const inactiveOptions=new Set(['display.addedDirsLayout','display.authUserLength','display.environmentThreshold','colors.git','colors.usageWarning']);
-export function menuOptionAvailable(definition:Definition):boolean{return !definition.reason&&!inactiveOptions.has(definition.key);}
 
 interface Help {labels:readonly [string,string];example:unknown;effect:Copy}
 const catalogue:Record<string,Help>={};

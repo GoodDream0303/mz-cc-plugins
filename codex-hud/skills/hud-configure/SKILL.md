@@ -48,8 +48,10 @@ or `total`. Both default to `icon`. Last is hidden by default. Use
 reloads valid changes automatically.
 
 The configuration center follows `language` (en, zh-Hans or zh-Hant).
-Use section 6 to switch languages. Use `configure --plain` only for the
-line-based menu with a native preview.
+Use section 6 to switch languages. Setting the format of Context, limits,
+Last or Session shows that field. Use `nativeLayout.visibility.<field>`
+to hide it again. Never retry a failed edit by dropping `--config FILE`.
+The CLI accepts only supported, writable keys for explicit edits.
 
 Quota has a master switch and independent five-hour and weekly switches.
 Only the weekly window is enabled by default. Show only reported windows.

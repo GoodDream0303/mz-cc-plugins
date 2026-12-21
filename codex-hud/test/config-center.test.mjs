@@ -76,3 +76,30 @@ test('all groups fit a narrow terminal, range errors keep the draft, and presets
   assert.deepEqual(Object.entries(visibleFields(center.config,['model','thread-name'])).filter(([,value])=>value).map(([key])=>key),['context']);
  }
 });
+
+test('explicit layout edits update rendered positions without losing unrelated row moves',()=>{
+ const layout=defaultLayout(defaultConfig());
+ layout.rows[2].push(layout.rows[1].pop());
+ const base=validateConfig({display:{customLine:'Marker'},nativeLayout:layout});
+ const first=set(base,'display.customLinePosition','first');
+ assert.equal(first.nativeLayout.rows[0][0],'custom');
+ assert.equal(first.nativeLayout.rows[2].at(-1),'session');
+ assert.match(fixture(first).view(),/\nMarker /);
+ const last=set(first,'display.customLinePosition','last');
+ assert.equal(last.nativeLayout.rows[2].at(-1),'custom');
+ const ordered=set(last,'projectLineOrder',['project','model']);
+ const fresh=set(defaultConfig(),'projectLineOrder',['project','model']);
+ assert.deepEqual(fresh.nativeLayout.rows[0],ordered.nativeLayout.rows[0]);
+ assert.deepEqual(ordered.nativeLayout.rows[0].slice(0,2),['project','model']);
+ assert.equal(ordered.nativeLayout.rows[2].at(-1),'custom');
+ assert.throws(()=>set(base,'projectLineOrder',['project','typo']));
+ assert.throws(()=>set(base,'projectLineOrder',['model','model']));
+});
+test('format edits reveal the field and an explicit hide still wins afterwards',()=>{
+ for(const [key,mode] of [['last','minimal'],['session','total'],['context','percent'],['limits','bar']]){
+  const hidden=set(defaultConfig(),'nativeLayout.visibility.'+key,false);
+  const changed=set(hidden,'nativeLayout.'+key,mode);
+  assert.equal(visibleFields(changed)[key],true);
+  assert.equal(visibleFields(set(changed,'nativeLayout.visibility.'+key,false))[key],false);
+ }
+});

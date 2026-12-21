@@ -217,8 +217,8 @@ export function renderStatusline(state, now = Date.now(), color = !process.env.N
         const model = pref('modelFormat') === 'full' ? raw : raw.replace(/\s*\([^)]*context[^)]*\)/gi, '').trim();
         const effort = label(thread.model?.reasoning_level, 10);
         const symbol = new Map([['low', '◔'], ['medium', '◑'], ['high', '◕'], ['xhigh', '●']]).get(effort) ?? '◑';
-        const suffix = !effort || !pref('showEffortLevel') && !selected('model-with-reasoning') ? '' : pref('effortFormat') === 'symbol' ? symbol :
-            pref('showEffortLevel') && pref('effortFormat') === 'full' ? symbol + ' ' + effort : effort;
+        const suffix = !effort || !pref('showEffortLevel') ? '' : pref('effortFormat') === 'symbol' ? symbol :
+            pref('effortFormat') === 'full' ? symbol + ' ' + effort : effort;
         fields.set('model', { value: model + (suffix ? ' ' + suffix : ''), tone: 'model' });
     }
     const cwd = thread.workspace?.cwd;

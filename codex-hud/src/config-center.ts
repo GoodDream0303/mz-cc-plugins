@@ -1,7 +1,7 @@
 import type {Key} from 'node:readline';
 import {isDeepStrictEqual} from 'node:util';
-import {definitions,get,loadConfig,preferenceValue,preset,resetAppearance,set,type Config,type Definition} from './config.js';
-import {menuLanguage,menuOptionAvailable,menuText,optionHelp} from './menu-help.js';
+import {definitions,editable,get,loadConfig,preferenceValue,preset,resetAppearance,set,type Config,type Definition} from './config.js';
+import {menuLanguage,menuText,optionHelp} from './menu-help.js';
 import {openLayoutEditor,preview,saveLayout} from './layout-editor.js';
 import {cycle,runTerminal,TerminalLayout,type TerminalAction} from './terminal-layout.js';
 import {colorize,sanitize,truncate,wrapFields} from './terminal-text.js';
@@ -16,7 +16,7 @@ const categories:[string,string,string][]=[
  ['Browser editor','浏览器可视化配置','瀏覽器視覺化設定'],
  ['Reset appearance','恢复默认外观','還原預設外觀']
 ];
-const available=definitions.filter(d=>menuOptionAvailable(d)||d.key==='colors.usageWarning');
+const available=definitions.filter(editable);
 function options(...keys:string[]):Definition[]{
  return keys.map(key=>available.find(d=>d.key===key)!);
 }

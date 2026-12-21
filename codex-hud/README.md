@@ -1,4 +1,4 @@
-# Codex HUD 1.0.0
+# Codex HUD 1.0.1
 
 Codex HUD displays up to three rows in the native Codex CLI footer.
 See context usage, weekly quota and session totals at a glance. While you
@@ -25,7 +25,7 @@ new local chat and use `/statusline` → **Choose a status line provider** →
 
 ## Upgrading from 0.x
 
-Version 1.0.0 supports only the native footer. It removes the separate
+Version 1.x supports only the native footer. It removes the separate
 window, automatic launcher and SessionStart hook. Existing native preferences
 continue to work. Reading settings does not write them back. The next explicit
 save drops retired controls. See [configuration compatibility](docs/compatibility.md).
@@ -67,10 +67,31 @@ node bin/hud.mjs layout
 node bin/hud.mjs config set nativeLayout.session total
 ```
 
-`doctor` checks local files and settings. Confirm the active selection in
-`/statusline`. If the provider is missing, check that the plugin is enabled
-and that `mz-codex-hud` is available in `codex mcp list`. The CLI controls
-the space available for the footer and may clip rows in small windows.
+`config show` prints normalized settings, including the saved layout overrides.
+`config set` accepts one supported key and a JSON value or plain text.
+Use `--config FILE` for an alternate HUD file. Unknown options, duplicate
+options, missing paths and invalid edits fail before saving. Old files
+retain unrecognized preferences. Use `configure` for the interactive menu.
+The native provider receives the thread ID from Codex automatically.
+
+## Reading doctor results
+
+| Output | Source |
+|---|---|
+| `version`, `entry`, `config` | Package and settings checked by this command |
+| `installed`, `enabled`, `installedVersion` | Codex plugin list for `mz-cc-plugins` |
+| `selected` | Saved HUD provider in the user's Codex configuration |
+| `runningVersions` | Version directories of verified providers under the calling Codex process |
+
+`null` means a check was unavailable. An empty version list means no matching
+child process was found. A running server alone does not confirm the rendered
+footer. Check `/statusline` for the live selection. A chat started before an
+upgrade can still use an older version.
+
+Only `doctor` uses the optional Python helper. Reading the saved selection
+uses Python 3.11+ with `tomllib`. Process inspection uses `psutil` in that
+interpreter. Without them, the HUD, editors and local checks still work.
+No dependencies are installed by this command.
 
 ## Development
 

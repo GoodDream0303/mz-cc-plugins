@@ -8,7 +8,7 @@ The first save over an existing file creates `config.json.bak` if absent.
 
 ## Legacy settings
 
-The 1.0.0 configuration loader ignores these old controls and omits them on
+The 1.x configuration loader ignores these old controls and omits them on
 the next explicit save. They cannot launch another program.
 
 - `host`, `startup` and `terminal` sections
@@ -22,6 +22,13 @@ Saved layouts without `last` or `session` formats use icons. Resetting the
 appearance preserves the language. Selecting a provider remains a Codex
 preference. See the [upgrade instructions](../README.md#upgrading-from-0x)
 if a legacy PowerShell wrapper is present.
+
+## Commands in 1.0.1
+
+Use `configure` for the configuration center. The old `configure --plain`
+and `list` commands have been removed. Invalid flags or missing option values
+stop the command before it writes settings. `config set` rejects unknown and
+inactive keys. Existing unknown keys survive normal edits.
 
 ## Importing claude-hud preferences
 

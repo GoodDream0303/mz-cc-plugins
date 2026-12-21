@@ -10,6 +10,15 @@ Resolve the installed root two directories above this skill and check Node.js
 the HUD configuration and checks the local provider entry. A missing settings
 file uses defaults. Repair incomplete installed files via the marketplace.
 
+Read `version` as the inspected package. Compare it with `installedVersion`,
+`installed` and `enabled` from the marketplace, `selected` from the saved
+user profile and `runningVersions` from direct children of this Codex host.
+More than one child can serve the same host. Do not infer the number of
+visible footers. An empty array means no matching provider was detected.
+A null result means unknown. Report the reason if relevant. Python 3.11+
+and psutil are optional for the two host checks. Do not install them or
+modify preferences during diagnosis.
+
 For a missing footer, check the enabled plugin and `mz-codex-hud` in
 `codex mcp list --json`. Report only the target name and status. Check
 the user's selection in `/statusline`. Local files alone cannot confirm

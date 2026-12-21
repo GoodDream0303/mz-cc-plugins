@@ -10,7 +10,7 @@ test('offline native package works in a Unicode path with no launcher, hooks or 
  for(const v of [plugin.version,lock.version,lock.packages[''].version])assert.equal(v,pkg.version);
  assert.equal(plugin.hooks,undefined);
  for(const dir of ['backend','hooks','native','node_modules','src'])assert.equal(fs.existsSync(path.join(cwd,dir)),false,dir);
- assert.deepEqual(fs.readdirSync(path.join(cwd,'bin')),['hud.mjs']);
+ assert.deepEqual(fs.readdirSync(path.join(cwd,'bin')).sort(),['hud.mjs','inspect-provider.py']);
  const env=cleanEnvironment(tmp);
  function run(args,input){
   const r=spawnSync(process.execPath,args,{cwd,env,input,encoding:'utf8',timeout:5000});
@@ -18,9 +18,11 @@ test('offline native package works in a Unicode path with no launcher, hooks or 
  }
  const doctor=JSON.parse(run(['bin/hud.mjs','doctor']));
  assert.equal(doctor.version,pkg.version);assert.equal(doctor.config,'defaults');
+ assert.equal(doctor.installed,null);assert.equal(doctor.enabled,null);
+ assert.equal(doctor.selected,null);assert.equal(doctor.runningVersions,null);
  const help=run(['bin/hud.mjs','help']);
- assert.match(help,/\n  configure /);assert.match(help,/\/statusline/);
- assert.doesNotMatch(help,/psmux|watch|mode |--launch|setup --profile/);
+ assert.match(help,/\n  configure\n/);assert.match(help,/\/statusline/);
+ assert.doesNotMatch(help,/psmux|watch|mode |--launch|setup --profile|--plain|\n  list/);
  const mcp=json(plugin.mcpServers).mcpServers[doctor.provider];
  const input=['initialize','tools/list','resources/read'].map((method,id)=>JSON.stringify({jsonrpc:'2.0',id,method,
   params:{uri:'ui://mz-codex-hud/footer',_meta:{'com.openai/codex-statusline-state':{thread:{id:'test-12345678'}}}}})).join('\n')+'\n';

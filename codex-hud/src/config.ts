@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {defaultLayout,validateLayout,type NativeLayout} from './statusline-layout.js';
+import {defaultLayout,projectFields,validateLayout,type NativeLayout} from './statusline-layout.js';
 
 export type Config = Record<string, unknown>;
 export interface Definition {
@@ -61,7 +61,8 @@ for(const [key,value] of Object.entries({context:'green',usage:'brightBlue',warn
  def('colors.'+key,value,'colors',{kind:'color'});
 def('colors.barFilled','█','colors');def('colors.barEmpty','░','colors');
 export const definitions:readonly Definition[]=defs;
-export const unsupported=unavailable;
+const inactive=new Set(['display.addedDirsLayout','display.authUserLength','display.environmentThreshold','colors.git']);
+export function editable(d:Definition):boolean{return !d.reason&&!inactive.has(d.key);}
 const unsafe=new Set(['__proto__','prototype','constructor']);
 function inspect(value:unknown,depth=0):void {
  if(depth>12) throw new Error('Configuration nesting is too deep');
@@ -132,16 +133,37 @@ export function set(config:Config,key:string,value:unknown):Config {
  const [group,name]=key.split('.');
  if(retiredGroups.includes(group)||group==='display'&&retiredDisplay.includes(name)||key==='gitStatus.branchOverflow')
   throw new Error('Retired HUD option: '+key);
+ if(group!=='nativeLayout'){
+  const definition=defs.find(d=>d.key===key);
+  if(!definition)throw Error('Unknown HUD option: '+key);
+  if(!editable(definition))throw Error('Unsupported HUD option: '+key);
+ }
+ if(key==='projectLineOrder'&&(!Array.isArray(value)||new Set(value).size!==value.length||value.some(k=>!projectFields.includes(k))))
+  throw Error('Expected unique project field names');
  const copy=structuredClone(config);
  const field=fieldKeys.get(key);
- if((field||key==='display.contextValue'||key.startsWith('nativeLayout.'))&&!copy.nativeLayout)copy.nativeLayout=defaultLayout(config);
+ if(!copy.nativeLayout&&(field||key==='display.contextValue'||key==='projectLineOrder'||key.startsWith('nativeLayout.')))
+  copy.nativeLayout=defaultLayout(config);
  put(copy,key,value);
  const layout=copy.nativeLayout as NativeLayout|undefined;
  if(layout){
+  if(group==='nativeLayout'&&['context','limits','last','session'].includes(name))layout.visibility[name]=true;
+  if(key==='display.customLinePosition'){
+   layout.rows=layout.rows.map(row=>row.filter(k=>k!=='custom'));
+   if(value==='first')layout.rows[0].unshift('custom');
+   else layout.rows[2].push('custom');
+  }
+  if(key==='projectLineOrder'){
+   const order=value as string[];
+   const moved=order.length?order:projectFields;
+   const first=layout.rows[0].findIndex(k=>projectFields.includes(k));
+   layout.rows=layout.rows.map(row=>row.filter(k=>!moved.includes(k)));
+   layout.rows[0].splice(first<0?layout.rows[0].length:first,0,...moved);
+  }
   if(field)layout.visibility[field]=value as boolean;
   if(key==='display.showUsage')layout.visibility.reset=!!value&&get(copy,'display.showResetLabel');
   if(key==='display.showResetLabel'&&!layout.visibility.limits&&!get(copy,'display.showUsage'))layout.visibility.reset=false;
-  if(key==='display.contextValue')layout.context=value as NativeLayout['context'];
+  if(key==='display.contextValue'){layout.context=value as NativeLayout['context'];layout.visibility.context=true;}
   if(['display.usageValue','display.usageBarEnabled','display.usageCompact'].includes(key))layout.limits=defaultLayout(copy).limits;
   const color=fieldColors.get(key);
   if(color)delete layout.colors[color];

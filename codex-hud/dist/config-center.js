@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { definitions, get, loadConfig, preferenceValue, preset, resetAppearance, set } from './config.js';
-import { menuLanguage, menuOptionAvailable, menuText, optionHelp } from './menu-help.js';
+import { definitions, editable, get, loadConfig, preferenceValue, preset, resetAppearance, set } from './config.js';
+import { menuLanguage, menuText, optionHelp } from './menu-help.js';
 import { openLayoutEditor, preview, saveLayout } from './layout-editor.js';
 import { cycle, runTerminal, TerminalLayout } from './terminal-layout.js';
 import { colorize, sanitize, truncate, wrapFields } from './terminal-text.js';
@@ -14,7 +14,7 @@ const categories = [
     ['Browser editor', '浏览器可视化配置', '瀏覽器視覺化設定'],
     ['Reset appearance', '恢复默认外观', '還原預設外觀']
 ];
-const available = definitions.filter(d => menuOptionAvailable(d) || d.key === 'colors.usageWarning');
+const available = definitions.filter(editable);
 function options(...keys) {
     return keys.map(key => available.find(d => d.key === key));
 }

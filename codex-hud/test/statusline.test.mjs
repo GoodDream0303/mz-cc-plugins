@@ -213,7 +213,8 @@ test('disabled groups stay hidden and Codex identity preferences remain availabl
  const state={thread,account,config:{statusline_items:['model-with-reasoning','current-dir','thread-name']}};
  const tree=renderStatusline(state,0,true,extras,config);
  assert.equal(tree.children.length,1);
- assert.match(plain(tree),/Model high.*示例.*构建与测试/);
+ assert.match(plain(tree),/Model.*示例.*构建与测试/);
+ assert.doesNotMatch(plain(tree),/high/);
  assert.doesNotMatch(plain(tree),/hidden|Last|Context|Limits|Window|Session /);
 });
 test('packaged provider ignores legacy launch preferences and leaves configuration untouched',t=>{

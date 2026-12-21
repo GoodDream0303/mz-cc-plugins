@@ -1,6 +1,6 @@
 {
   "name": "codex-hud",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Configurable native Codex status line with activity, context and usage.",
   "author": {
     "name": "mzzhu2"
