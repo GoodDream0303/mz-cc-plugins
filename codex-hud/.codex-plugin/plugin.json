@@ -1,7 +1,7 @@
 {
   "name": "codex-hud",
-  "version": "0.13.0",
-  "description": "Native Codex status line and optional independent Windows HUD panes.",
+  "version": "1.0.0",
+  "description": "Configurable native Codex status line with activity, context and usage.",
   "author": {
     "name": "mzzhu2"
   },
@@ -10,9 +10,8 @@
   "onboardingSkill": "./skills/hud-setup/SKILL.md",
   "interface": {
     "displayName": "Codex HUD",
-    "shortDescription": "Native status line or detailed Windows pane",
+    "shortDescription": "Native Codex status line",
     "category": "Developer Tools"
   },
-  "hooks": "./hooks/hooks.json",
   "mcpServers": "./.mcp.json"
 }

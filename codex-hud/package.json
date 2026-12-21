@@ -1,8 +1,8 @@
 {
   "name": "mz-codex-hud",
-  "version": "0.13.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Configurable native Windows Terminal HUD for Codex",
+  "description": "Configurable native status line for Codex CLI",
   "type": "module",
   "bin": {
     "mz-codex-hud": "bin/hud.mjs"
@@ -11,7 +11,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/build-process.mjs && node scripts/clean-dist.mjs && tsc",
+    "build": "node scripts/clean-dist.mjs && tsc",
     "test": "npm run build && node scripts/test.mjs"
   },
   "devDependencies": {

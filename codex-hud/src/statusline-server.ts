@@ -1,6 +1,6 @@
 import {createInterface} from 'node:readline';
 import {stat,readFile} from 'node:fs/promises';
-import {configPath,defaultConfig,get,loadConfig,validateConfig} from './config.js';
+import {configPath,defaultConfig,loadConfig,validateConfig} from './config.js';
 import {renderStatusline,isActive} from './statusline-render.js';
 import {StatuslineData} from './statusline-data.js';
 import {visibleFields} from './statusline-layout.js';
@@ -41,7 +41,7 @@ type Params={name?:string;uri?:string;_meta?:{'com.openai/codex-statusline-state
 function respond(method:string,params:Params){
  switch(method){
   case 'initialize':return {result:{
-   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'0.13.0'}
+   protocolVersion:'2025-06-18',capabilities:{tools:{},resources:{}},serverInfo:{name:'mz-codex-hud',version:'1.0.0'}
   }};
   case 'ping':return {result:{}};
   case 'tools/list':return {result:{tools:[tool]}};
@@ -54,14 +54,11 @@ function respond(method:string,params:Params){
    if(params.uri!==uri)return error(-32602,'Unknown resource');
    const state=params._meta?.['com.openai/codex-statusline-state']??null;
    void refreshConfig();
-   const pane=!!process.env.MZ_HUD_ORIGIN;
    const fields=visibleFields(config),{git,agents}=fields;
    const needLog=git||agents||['tools','todos','progress','last','duration','started','response','compactions'].some(key=>fields[key]);
-   if(pane||!needLog)data.close();
-   const extras=pane||!needLog?{}:data.read(state?.thread?.id,state?.thread?.workspace?.cwd,isActive(state?.thread),git,agents);
-   const lang=get(config,'language');
-   const tree=pane?(lang==='en'?'HUD pane active · /statusline → Default status line':lang==='zh-Hant'?'已使用窗格 · /statusline → 預設狀態列':'已使用窗格 · /statusline → 默认状态栏'):
-    renderStatusline(state,Date.now(),!process.env.NO_COLOR,extras,config);
+   if(!needLog)data.close();
+   const extras=!needLog?{}:data.read(state?.thread?.id,state?.thread?.workspace?.cwd,isActive(state?.thread),git,agents);
+   const tree=renderStatusline(state,Date.now(),!process.env.NO_COLOR,extras,config);
    return {result:{contents:[{uri,mimeType:resource.mimeType,text:JSON.stringify(tree)}]}};
   }
   default:return error(-32601,'Method not found');

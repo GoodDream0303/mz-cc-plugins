@@ -2,13 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {packagedBackendPath} from './backend-version.js';
 import {defaultLayout,validateLayout,type NativeLayout} from './statusline-layout.js';
 
 export type Config = Record<string, unknown>;
 export interface Definition {
   key:string; section:string; label:string; value:unknown;
-  kind:'boolean'|'number'|'string'|'array'|'color'; choices?:unknown[]; min?:number; max?:number; pattern?:RegExp;reason?:string;
+  kind:'boolean'|'number'|'string'|'array'|'color'; choices?:unknown[]; min?:number; max?:number; reason?:string;
 }
 const defs:Definition[]=[];
 function def(key:string,value:unknown,section:string,extra:Partial<Definition>={}) {
@@ -17,18 +16,13 @@ function def(key:string,value:unknown,section:string,extra:Partial<Definition>={
 }
 def('language','en','layout',{choices:['en','zh-Hans','zh-Hant']});
 def('lineLayout','expanded','layout',{choices:['expanded','compact']});
-def('showSeparators',false,'layout');
 def('pathLevels',1,'layout',{choices:[1,2,3,'full']});
 def('maxWidth',0,'layout',{min:0,max:1000});
-def('forceMaxWidth',false,'layout',{reason:'Reserved: rendering always respects the actual viewport width'});
-def('elementOrder',['project','addedDirs','context','usage','promptCache','memory','environment','progress','tools','skills','agents','todos','sessionTime'],'layout');
 def('projectLineOrder',[],'layout');
-def('display.mergeGroups',[['context','usage']],'layout');
-def('display.rightAlign',[],'layout');
 for (const [key,value] of [
  ['enabled',true],['showDirty',false],['showAheadBehind',false],
- ['showFileStats',false],['branchOverflow','truncate'],['pushWarningThreshold',0],['pushCriticalThreshold',0]
-] as const) def('gitStatus.'+key,value,'git',key==='branchOverflow'?{choices:['truncate','wrap']}:typeof value==='number'?{min:0,max:100000}:{});
+ ['showFileStats',false],['pushWarningThreshold',0],['pushCriticalThreshold',0]
+] as const) def('gitStatus.'+key,value,'git',typeof value==='number'?{min:0,max:100000}:{});
 const unavailable:Record<string,string>={
  showSkills:'Codex does not expose reliable active-Skill events',showMemoryUsage:'Other-process memory inspection is not supported',
  showPromptCache:'Codex does not expose authoritative cache expiry',showSpeed:'Reliable generation-only duration is unavailable',
@@ -42,7 +36,7 @@ const flags:Record<string,boolean>={
  showCost:false,showRoutedCost:false,showDailyCost:false,showDuration:false,showSpeed:false,
  showTokenBreakdown:false,showUsage:true,showFiveHourUsage:false,showSevenDayUsage:true,usageBarEnabled:true,showResetLabel:true,usageCompact:false,
  showModelScopedUsage:false,showProgress:true,showTools:true,showSkills:false,showAgents:true,showTodos:true,
- showSessionName:false,showAuth:false,showAuthUser:false,showCodexVersion:false,
+ showSessionName:false,showAuthUser:false,showCodexVersion:false,
  showEffortLevel:true,showMemoryUsage:false,showPromptCache:false,showSessionTokens:true,
  showOutputStyle:false,showSessionStartDate:false,showLastResponseAt:false,showCompactions:false,
  showProvider:false,showClockSeconds:false,showAdvisor:false
@@ -57,7 +51,7 @@ for(const [key,value,choices] of [
  ['addedDirsLayout','inline',['inline','line']]
 ] as const) def('display.'+key,value,'display',{choices:[...choices]});
 for(const [key,value,max] of [
- ['toolNameMaxLength',0,200],['toolsMaxVisible',4,30],['agentsMaxVisible',3,64],['authUserLength',8,100],
+ ['authUserLength',8,100],
  ['contextWarningThreshold',70,100],['contextCriticalThreshold',85,100],['usageThreshold',0,100],
  ['sevenDayThreshold',0,100],['environmentThreshold',0,100]
 ] as const) def('display.'+key,value,'display',{min:0,max});
@@ -66,16 +60,6 @@ for(const key of ['modelOverride','providerName','customLine','advisorOverride',
 for(const [key,value] of Object.entries({context:'green',usage:'brightBlue',warning:'yellow',usageWarning:'brightMagenta',critical:'red',model:'cyan',project:'yellow',git:'magenta',gitBranch:'cyan',label:'dim',heading:'#bac2ce',progress:'#89e3bd',active:'#f2f2f2',inactive:'#9a9a9a',custom:208}))
  def('colors.'+key,value,'colors',{kind:'color'});
 def('colors.barFilled','█','colors');def('colors.barEmpty','░','colors');
-def('terminal.paneSize',0.3,'terminal',{min:0.1,max:0.75});
-def('terminal.initialRows',6,'terminal',{min:0,max:1000});
-def('terminal.autoHeight',false,'terminal');
-def('terminal.dynamicHeight',true,'terminal');
-def('terminal.refreshMs',1000,'terminal',{min:250,max:60000});
-def('terminal.margin',6,'terminal',{min:0,max:20});
-def('startup.enabled',false,'startup',{label:'Legacy startup',reason:'Preserved for compatibility; use exact-host Auto start and keep this false while 0.3.4 sessions exist'});
-def('startup.window','last','startup',{pattern:/^[a-zA-Z0-9_.-]{1,100}$/,reason:'Legacy value preserved; attachment uses the verified source pane'});
-def('host.psmuxPath',packagedBackendPath(),'startup');
-def('host.autoStart','disabled','startup',{choices:['inherit','enabled','disabled']});
 export const definitions:readonly Definition[]=defs;
 export const unsupported=unavailable;
 const unsafe=new Set(['__proto__','prototype','constructor']);
@@ -94,7 +78,6 @@ function put(config:Config,key:string,value:unknown):void {
  const last=parts.at(-1)!;if(unsafe.has(last))throw new Error('Unsafe configuration key');at[last]=structuredClone(value);
 }
 export function defaultConfig():Config {const config:Config={};for(const d of defs)put(config,d.key,d.value);return config;}
-export function startupEnabled(config:Config):boolean {const mode=get(config,'host.autoStart')??'inherit';return mode==='enabled'||mode==='inherit'&&!!get(config,'startup.enabled');}
 function merge(target:Config,source:Config):Config {
  for(const [key,value] of Object.entries(source)) {
   if(value&&typeof value==='object'&&!Array.isArray(value)&&target[key]&&typeof target[key]==='object'&&!Array.isArray(target[key]))
@@ -102,23 +85,25 @@ function merge(target:Config,source:Config):Config {
   else target[key]=structuredClone(value);
  }return target;
 }
+const retiredGroups=['host','startup','terminal','showSeparators','forceMaxWidth','elementOrder'];
+const retiredDisplay=['mergeGroups','rightAlign','toolNameMaxLength','toolsMaxVisible','agentsMaxVisible','showAuth'];
 export function validateConfig(value:unknown):Config {
  inspect(value);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Configuration must be a JSON object');
  if(Buffer.byteLength(JSON.stringify(value))>65536)throw new Error('Configuration exceeds 64 KiB');
  const config=merge(defaultConfig(),value as Config);
- // Older profiles can explicitly enable pane startup with only the legacy flag.
- if(get(value as Config,'startup.enabled')===true&&get(value as Config,'host.autoStart')===undefined)put(config,'host.autoStart','inherit');
  if(config.nativeLayout!==undefined)validateLayout(config.nativeLayout);
- for(const group of ['display','gitStatus','colors','terminal'])if(!config[group]||typeof config[group]!=='object'||Array.isArray(config[group]))throw new Error('Invalid configuration group: '+group);
+ for(const group of ['display','gitStatus','colors'])if(!config[group]||typeof config[group]!=='object'||Array.isArray(config[group]))throw new Error('Invalid configuration group: '+group);
+ // Retire legacy controls in memory. Loading alone never rewrites a profile.
+ for(const key of retiredGroups)delete config[key];
+ for(const key of retiredDisplay)delete (config.display as Config)[key];
+ delete (config.gitStatus as Config).branchOverflow;
  for(const d of defs) {
   const v=get(config,d.key);if(d.choices){if(!d.choices.includes(v))throw new Error('Invalid option: '+d.key);continue;}
   if(d.kind==='color'){if(!(typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=255)&&!(typeof v==='string'&&(/^(dim|red|green|yellow|magenta|cyan|brightBlue|brightMagenta)$/.test(v)||/^#[0-9a-f]{6}$/i.test(v))))throw new Error('Invalid color: '+d.key);continue;}
-  if(d.kind==='array'){if(!Array.isArray(v))throw new Error('Expected array: '+d.key);if(d.key==='display.mergeGroups'? !v.every(g=>Array.isArray(g)&&g.every(x=>typeof x==='string')) : !v.every(x=>typeof x==='string'))throw new Error('Invalid ordering array: '+d.key);}
+  if(d.kind==='array'){if(!Array.isArray(v))throw new Error('Expected array: '+d.key);if(!v.every(x=>typeof x==='string'))throw new Error('Invalid ordering array: '+d.key);}
   else if(typeof v!==d.kind)throw new Error('Invalid type: '+d.key);
   if(typeof v==='number'&&(!Number.isFinite(v)||v<(d.min??-Infinity)||v>(d.max??Infinity)))throw new Error('Out of range: '+d.key);
-  if(d.key==='terminal.initialRows'&&!Number.isInteger(v))throw new Error('Expected whole rows: '+d.key);
   if(typeof v==='string'&&v.length>1000)throw new Error('Text is too long: '+d.key);
-  if(typeof v==='string'&&d.pattern&&!d.pattern.test(v))throw new Error('Invalid value: '+d.key);
  }
  return config;
 }
@@ -144,6 +129,9 @@ export function preferenceValue(config:Config,key:string):unknown {
 // Resolve explicit edits at write time. Loading an older file must not rewrite
 // its layout or discard unrelated field overrides.
 export function set(config:Config,key:string,value:unknown):Config {
+ const [group,name]=key.split('.');
+ if(retiredGroups.includes(group)||group==='display'&&retiredDisplay.includes(name)||key==='gitStatus.branchOverflow')
+  throw new Error('Retired HUD option: '+key);
  const copy=structuredClone(config);
  const field=fieldKeys.get(key);
  if((field||key==='display.contextValue'||key.startsWith('nativeLayout.'))&&!copy.nativeLayout)copy.nativeLayout=defaultLayout(config);
@@ -162,7 +150,7 @@ export function set(config:Config,key:string,value:unknown):Config {
 }
 export function resetAppearance(base:Config):Config {
  const copy=structuredClone(base);
- for(const d of defs)if(d.key!=='language'&&d.section!=='startup'&&!d.reason)put(copy,d.key,d.value);
+ for(const d of defs)if(d.key!=='language'&&!d.reason)put(copy,d.key,d.value);
  delete copy.nativeLayout;
  return validateConfig(copy);
 }

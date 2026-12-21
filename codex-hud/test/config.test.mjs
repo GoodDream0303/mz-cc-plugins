@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {defaultConfig,validateConfig,importClaude,saveConfig,loadConfig,set,get,preset,definitions,configPath,resetAppearance,startupEnabled} from '../dist/config.js';
+import {defaultConfig,validateConfig,importClaude,saveConfig,loadConfig,set,get,preset,definitions,configPath,resetAppearance} from '../dist/config.js';
 import {defaultLayout,visibleFields} from '../dist/statusline-layout.js';
 
 
@@ -12,25 +12,40 @@ test('fresh and reset layouts share the new defaults while saved preferences win
  const fresh=defaultConfig();
  const old=validateConfig({language:'zh-Hans',startup:{enabled:true},host:{psmuxPath:'custom.exe'},
   gitStatus:{showDirty:true},terminal:{dynamicHeight:false},display:{showTools:false,showFiveHourUsage:true}});
- assert.equal(startupEnabled(fresh),false);
- assert.equal(startupEnabled(old),true);
  assert.equal(old.display.showTools,false);
  assert.equal(old.display.showFiveHourUsage,true);
  const reset=resetAppearance(set(old,'nativeLayout.context','tokens'));
- assert.equal(reset.language,'zh-Hans');assert.deepEqual(reset.host,old.host);
- assert.equal(startupEnabled(reset),true);
+ assert.equal(reset.language,'zh-Hans');
  for(const config of [fresh,reset]){
+  for(const key of ['host','startup','terminal'])assert.equal(key in config,false);
   const layout=defaultLayout(config);
   assert.deepEqual(layout.rows[0].slice(0,4),['model','status','context','thread']);
   assert.equal(layout.context,'barPercent');assert.equal(layout.barLength,8);
   assert.equal(config.display.showFiveHourUsage,false);assert.equal(config.display.showSevenDayUsage,true);
   assert.equal(config.display.showEffortLevel,true);assert.equal(config.gitStatus.showDirty,false);
-  assert.deepEqual([config.terminal.paneSize,config.terminal.dynamicHeight,config.terminal.margin],[0.3,true,6]);
   const fields=visibleFields(config);
   assert.equal(fields.last,false);
   for(const key of ['context','limits','tools','agents','todos','session'])assert.equal(fields[key],true,key);
  }
  assert.equal(set(fresh,'display.contextValue','percent').nativeLayout.context,'percent');
+});
+test('legacy controls retire on save without changing native settings or unrelated keys',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hud-upgrade-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'config.json'),nativeLayout=defaultLayout(defaultConfig());
+ nativeLayout.context='remaining';nativeLayout.visibility.last=true;
+ const before=JSON.stringify({nativeLayout,language:'zh-Hant',host:{autoStart:'enabled',psmuxPath:'old.exe'},
+  terminal:{initialRows:6},startup:{enabled:true},future:{keep:true},display:{toolsMaxVisible:5,showTools:false}});
+ fs.writeFileSync(file,before);
+ const config=loadConfig(file);
+ assert.equal(fs.readFileSync(file,'utf8'),before);
+ assert.throws(()=>set(config,'host.autoStart','enabled'),/Retired/);
+ saveConfig(file,set(config,'maxWidth',90));
+ const saved=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.deepEqual(saved.nativeLayout,nativeLayout);assert.equal(saved.language,'zh-Hant');
+ assert.equal(saved.display.showTools,false);assert.equal(saved.future.keep,true);
+ assert.equal('toolsMaxVisible' in saved.display,false);
+ for(const key of ['host','startup','terminal'])assert.equal(key in saved,false);
+ assert.equal(fs.readFileSync(file+'.bak','utf8'),before);
 });
 test('config defaults and configuration labels are English while user text is preserved',()=>{
  assert.equal(get(defaultConfig(),'language'),'en');assert.ok(definitions.every(d=>!/[\u3400-\u9fff]/.test(d.label)));
@@ -55,7 +70,7 @@ test('config import preserves explicit false and zero and maps the CLI version f
   assert.ok(report.some(r=>r.key==='extraFuture.x'&&r.status==='unknown'));
 });
 test('config validation rejects wrong types, ranges, enums and prototype pollution',()=>{
-  for(const value of [{display:{showTools:'false'}},{display:{showFiveHourUsage:'false'}},{display:{showSevenDayUsage:'false'}},{terminal:{paneSize:0}},{language:'xx'},{display:{usageThreshold:101}},JSON.parse('{"__proto__":{"polluted":true}}')]) assert.throws(()=>validateConfig(value));
+  for(const value of [{display:{showTools:'false'}},{display:{showFiveHourUsage:'false'}},{display:{showSevenDayUsage:'false'}},{maxWidth:-1},{language:'xx'},{display:{usageThreshold:101}},JSON.parse('{"__proto__":{"polluted":true}}')]) assert.throws(()=>validateConfig(value));
   assert.throws(()=>set(defaultConfig(),'display.__proto__.x',1));
   assert.equal({}.polluted,undefined);
 });

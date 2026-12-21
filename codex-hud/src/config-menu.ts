@@ -1,6 +1,6 @@
 import {createInterface} from 'node:readline/promises';
 import {stdin} from 'node:process';
-import {saveLayout} from './layout-editor.js';
+import {preview as renderPreview,saveLayout} from './layout-editor.js';
 import {definitions,get,loadConfig,preferenceValue,preset,set,type Config,type Definition} from './config.js';
 import {menuLanguage,menuText,menuOptionAvailable,optionHelp,type MenuLanguage} from './menu-help.js';
 function valueText(value:unknown,language:MenuLanguage):string {
@@ -14,7 +14,10 @@ function valueError(error:Error,definition:Definition,language:MenuLanguage):str
  if(definition.kind==='array')return copy.invalidArray+': '+JSON.stringify(detail.example);
  return copy.invalidValue+': '+detail.label+'; '+copy.inputExample+': '+JSON.stringify(detail.example);
 }
-export async function configure(file:string,preview:(config:Config)=>string[]=()=>[]):Promise<boolean> {
+function preview(config:Config):string[]{
+ return renderPreview(config,true,process.stdout.columns||120).map(row=>row.map(p=>p.text).join(''));
+}
+export async function configure(file:string):Promise<boolean> {
  if(!stdin.isTTY)throw new Error('Interactive configuration requires a terminal; use config set instead');
  const original=loadConfig(file);
  const rl=createInterface({input:stdin,output:process.stdout});let config=original;
@@ -29,11 +32,11 @@ export async function configure(file:string,preview:(config:Config)=>string[]=()
    if(answer==='q'){console.log(copy.cancelled);return false;}if(answer==='s'){commit();console.log(copy.saved);return true;}
    if(answer==='v'){console.log(preview(config).join('\n'));continue;}
    if(answer==='p'||answer==='n'){console.log(copy.pageOnly);continue;}
-   if(answer==='6'){
+   if(answer==='5'){
     console.log(copy.presetHelp);const choice=(await rl.question(copy.preset)).trim();
     if(!choice)console.log(copy.kept);else try{config=preset(choice,config);console.log(copy.changed);}catch{console.error(copy.invalidPreset);}continue;
    }
-   const section=({'1':'layout','2':'display','3':'git','4':'colors','5':'terminal','7':'startup'} as Record<string,string>)[answer];if(!section){console.error(copy.invalidSelection);continue;}
+   const section=({'1':'layout','2':'display','3':'git','4':'colors'} as Record<string,string>)[answer];if(!section){console.error(copy.invalidSelection);continue;}
    const options=definitions.filter(d=>d.section===section&&menuOptionAvailable(d)),pageSize=8,pages=Math.max(1,Math.ceil(options.length/pageSize));let page=0;
    for(;;){
     language=menuLanguage(get(config,'language'));copy=menuText(language);

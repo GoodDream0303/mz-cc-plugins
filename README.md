@@ -24,8 +24,8 @@ task-handoff/                     插件：跨会话任务接力
 
 ## Codex HUD
 
-[Codex HUD](codex-hud/README.md) is a separate, configurable multiline HUD for
-native Windows Terminal. Its Codex marketplace is `.agents/plugins/marketplace.json`;
+[Codex HUD](codex-hud/README.md) provides a configurable native status line for
+Codex CLI. Its Codex marketplace is `.agents/plugins/marketplace.json`;
 it is independent of AI Chat Scope and can be used alongside it.
 
 ```powershell
@@ -34,8 +34,10 @@ codex plugin marketplace upgrade mz-cc-plugins
 codex plugin add codex-hud@mz-cc-plugins
 ```
 
-HUD 0.3.1 includes its compiled runtime. Start a new Codex session and review its
-SessionStart command in `/hooks`. The Codex catalog also exposes task-handoff
+HUD 1.0.0 includes its compiled runtime and requires Node.js 20+ on PATH.
+In a new local chat, select **Codex HUD** under `/statusline`.
+See the [upgrade notes](codex-hud/README.md#upgrading-from-0x) for older PowerShell installations.
+The Codex catalog also exposes task-handoff
 under its existing `task-handoff@mz-cc-plugins` identity.
 
 ## AI Chat Scope 的 Codex 安装

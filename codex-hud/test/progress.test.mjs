@@ -1,6 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {SessionReader} from '../dist/reader.js';import {displayWidth} from '../dist/terminal-text.js';
-import {render} from '../dist/render.js';import {defaultConfig,set,get,definitions} from '../dist/config.js';import {emptySnapshot} from '../dist/types.js';import {nextDisplayAt} from '../dist/display-deadline.js';import {optionHelp} from '../dist/menu-help.js';
 const row=(type,payload,at=1000)=>JSON.stringify({type,payload,timestamp:new Date(at).toISOString()})+'\n';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hud-public-progress-'));t.after(()=>{assert.equal(path.dirname(path.resolve(root)),path.resolve(os.tmpdir()));fs.rmSync(root,{recursive:true,force:true});});
@@ -42,45 +41,4 @@ test('turn start, completion, interruption and compaction clear public progress'
 test('log replacement clears progress before replaying a new turn',async t=>{
  const f=fixture(t);f.append('event_msg',{type:'agent_message',phase:'commentary',message:'Old progress'});assert.equal((await f.reader.read()).progress?.message,'Old progress');
  fs.writeFileSync(f.file,row('session_meta',{id:'progress-thread'})+row('event_msg',{type:'task_started'},2000));assert.equal((await f.reader.read()).progress,undefined);
-});
-function working(){return {...emptySnapshot('progress-thread'),status:'working',turnStartedAt:1000,progress:{message:'Checking main binding',step:'Run regressions'},tools:[{id:'read',name:'exec_command',status:'running',startedAt:2000,action:{kind:'read',target:'PRIVATE PATH'}}]};}
-const visible=(s,c=defaultConfig(),options={})=>render(s,set(c,'display.showContextBar',false),{width:120,height:30,color:false,now:13000,...options}).lines;
-test('progress is enabled by default with a configurable color and translated menu help',()=>{
- const c=defaultConfig();assert.equal(get(c,'display.showProgress'),true);assert.equal(get(c,'colors.progress'),'#89e3bd');
- const definition=definitions.find(d=>d.key==='display.showProgress');assert.ok(definition);assert.match(optionHelp(definition,'zh-Hans').effect,/公开|公开进度/);assert.match(optionHelp(definition,'zh-Hant').label,/進度/);
-});
-test('progress prefers commentary, then a fresh plan step, then safe current tool activity',()=>{
- const s=working();assert.match(visible(s)[0],/Progress: Checking main binding · 12s/);
- delete s.progress.message;assert.match(visible(s)[0],/Progress: Run regressions/);
- delete s.progress;let line=visible(s)[0];assert.match(line,/Progress:.*Read/);assert.doesNotMatch(line,/PRIVATE PATH|exec_command/);assert.equal((line.match(/\d+s/g)??[]).length,1,'progress has one elapsed-turn clock');
- s.tools=[];s.todos=[{step:'Old turn plan',status:'in_progress'}];line=visible(s)[0];assert.match(line,/Progress: Working/);assert.doesNotMatch(line,/Old turn plan/);
-});
-test('new turns exclude prior tools and terminal lifecycle states replace old progress',()=>{
- const s=working();delete s.progress;s.tools[0].startedAt=500;assert.match(visible(s)[0],/Progress: Working/);
- s.progress={message:'STALE progress',step:'STALE plan'};for(const [status,label]of [['idle','Idle'],['interrupted','Interrupted']]){s.status=status;const line=visible(s)[0];assert.match(line,new RegExp('Progress: '+label));assert.doesNotMatch(line,/STALE|12s|Read/);}
- s.status='unknown';assert.ok(!visible(s).some(line=>line.includes('Progress:')));
-});
-test('long progress wraps safely without losing Chinese or emoji text',()=>{
- const s=working();s.progress.message='\x1b[31m检查😀 '.repeat(100);const c=set(set(defaultConfig(),'display.showTools',false),'terminal.margin',0);
- for(const width of [1,4,12,24,44,100]){const lines=visible(s,c,{width,height:10000});assert.ok(lines.length>1);for(const line of lines){assert.ok(displayWidth(line)<=width);assert.doesNotMatch(line,/\x1b/);}if(width>=4)assert.equal(lines.join('').replace(/\s/g,''),'▸Progress:'+'检查😀'.repeat(100)+'·12s');}
-});
-test('wrapped progress counts every row and retains all text across overflow pages',()=>{
- const s=working();s.progress.message='Synthetic progress checks current source ownership and observes rendering. '.repeat(8)+'END-OF-PROGRESS';const c=set(set(defaultConfig(),'display.showContextBar',false),'terminal.margin',0);
- const full=render(s,c,{width:40,height:10000,now:13000}),first=render(s,c,{width:40,height:3,now:13000});assert.ok(first.pages>1);assert.equal(first.totalLines,full.lines.length);
- const collected=[];for(let page=0;page<first.pages;page++)collected.push(...render(s,c,{width:40,height:3,page,now:13000}).lines.filter(line=>!/^\[\d+\/\d+\]/.test(line)));
- assert.deepEqual(collected,full.lines);assert.ok(collected.join('').includes('END-OF-PROGRESS'));assert.match(collected.join(''),/12s/);
-});
-test('progress labels support all three languages and the toggle hides the row',()=>{
- const s=working();s.progress=undefined;s.tools=[];
- for(const [language,expected]of [['en','Progress: Working'],['zh-Hans','进度: 处理中'],['zh-Hant','進度: 處理中']])assert.ok(visible(s,set(defaultConfig(),'language',language))[0].includes(expected));
- const c={...defaultConfig(),display:{...defaultConfig().display,showProgress:false}};assert.ok(!visible(s,c).some(line=>line.includes('Progress:')));
-});
-test('old element order arrays put progress before tools while an explicit order is respected',()=>{
- const s=working(),c=set(set(defaultConfig(),'display.showTools',true),'elementOrder',['tools','todos']);let lines=visible(s,c);assert.match(lines[0],/Progress:/);assert.match(lines[1],/Current:/);
- lines=visible(s,set(c,'elementOrder',['tools','progress']));assert.match(lines[0],/Current:/);assert.match(lines[1],/Progress:/);
-});
-test('only a visible working progress row with a valid elapsed time schedules clock updates',()=>{
- const s={...emptySnapshot('clock'),status:'working',turnStartedAt:0},c=defaultConfig();assert.equal(nextDisplayAt(s,c,1000),2000);
- const hidden={...c,display:{...c.display,showProgress:false}};assert.equal(nextDisplayAt(s,hidden,1000),Infinity);
- s.status='idle';assert.equal(nextDisplayAt(s,c,1000),Infinity);s.status='working';s.turnStartedAt=NaN;assert.equal(nextDisplayAt(s,c,1000),Infinity);
 });

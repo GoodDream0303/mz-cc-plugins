@@ -1,35 +1,33 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {spawnSync} from 'node:child_process';import os from 'node:os';
 import {cleanEnvironment,copyPackagedRuntime} from './support/clean-env.mjs';
 const root=path.resolve(import.meta.dirname,'..');
-test('marketplace package runs offline without node_modules or a build step',t=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-distribution-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:50}));const installed=path.join(tmp,'codex-hud');
- copyPackagedRuntime(root,installed);assert.equal(fs.existsSync(path.join(installed,'node_modules')),false);assert.equal(fs.existsSync(path.join(installed,'src')),false);
- const config=path.join(tmp,'config.json');fs.writeFileSync(config,JSON.stringify({startup:{enabled:false}}));
+test('offline native package works in a Unicode path with no launcher, hooks or backend',t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-offline-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const cwd=path.join(tmp,'安装 目录');
+ copyPackagedRuntime(root,cwd);
+ const json=file=>JSON.parse(fs.readFileSync(path.join(cwd,file),'utf8'));
+ const plugin=json('.codex-plugin/plugin.json'),pkg=json('package.json'),lock=json('package-lock.json');
+ for(const v of [plugin.version,lock.version,lock.packages[''].version])assert.equal(v,pkg.version);
+ assert.equal(plugin.hooks,undefined);
+ for(const dir of ['backend','hooks','native','node_modules','src'])assert.equal(fs.existsSync(path.join(cwd,dir)),false,dir);
+ assert.deepEqual(fs.readdirSync(path.join(cwd,'bin')),['hud.mjs']);
  const env=cleanEnvironment(tmp);
- const cli=spawnSync(process.execPath,['bin/hud.mjs','doctor','--config',config],{cwd:installed,env,encoding:'utf8'});assert.equal(cli.status,0,cli.stderr);assert.equal(JSON.parse(cli.stdout).configuration.status,'valid');
- const hook=spawnSync(process.execPath,['hooks/session-start.mjs'],{cwd:installed,env,input:JSON.stringify({hook_event_name:'SessionStart',source:'compact'}),encoding:'utf8'});assert.equal(hook.status,0,hook.stderr);assert.equal(hook.stdout,'');assert.equal(hook.stderr,'');
- for(const obsolete of ['mcp-runtime.js','mcp-display.js','vendor/ws/wrapper.mjs','vendor/smol-toml/index.js'])assert.equal(fs.existsSync(path.join(installed,'dist',obsolete)),false,obsolete);
-});
-test('CLI help exposes commands on separate readable lines',()=>{
- const result=spawnSync(process.execPath,['bin/hud.mjs','help'],{cwd:root,encoding:'utf8'});assert.equal(result.status,0);assert.match(result.stdout,/\n  start /);assert.match(result.stdout,/\n  configure\n/);
-});
-
-test('packaged native observer runs offline from a Unicode path without native source',{skip:process.platform!=='win32'},t=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-native-package-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
- const installed=path.join(tmp,'观察器 space','codex-hud');copyPackagedRuntime(root,installed);
- for(const absent of ['src','native','node_modules'])assert.equal(fs.existsSync(path.join(installed,absent)),false,absent);
- const url=file=>'file:///'+path.join(installed,'dist',file).replaceAll('\\','/');
- const script=`import {ProcessMonitor} from ${JSON.stringify(url('process-monitor.js'))};import {readProcessIdentities} from ${JSON.stringify(url('psmux.js'))};const self=readProcessIdentities([process.pid]).find(p=>p.pid===process.pid);const monitor=new ProcessMonitor({owner:self,server:self},self,()=>{});try{monitor.reconcile();const expires=Date.now()+6000;while(monitor.status!=='verified'&&Date.now()<expires)await new Promise(r=>setTimeout(r,10));if(monitor.status!=='verified')throw Error('Packaged native observer did not verify');const facts=await monitor.facts([process.pid]);if(facts.length!==1||facts[0].pid!==process.pid||facts[0].name.toLowerCase()!=='node.exe')throw Error('Packaged native facts are invalid');console.log('native-observer-ok');}finally{monitor.close();}`;
- const result=spawnSync(process.execPath,['--input-type=module','-e',script],{cwd:installed,env:cleanEnvironment(tmp),encoding:'utf8',timeout:15000});
- assert.equal(result.status,0,result.stderr);assert.equal(result.stdout.trim(),'native-observer-ok');
-});
-test('packaged ASCII profile loader runs from a Unicode path without node_modules',{skip:process.platform!=='win32'},t=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-packed-loader-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:50}));const installed=path.join(tmp,'插件 space','codex-hud');
- copyPackagedRuntime(root,installed);
- const npm=path.join(tmp,'npm'),pkg=path.join(npm,'node_modules/@openai/codex');fs.mkdirSync(path.join(pkg,'bin'),{recursive:true});fs.writeFileSync(path.join(npm,'codex.ps1'),'# synthetic npm shim');fs.writeFileSync(path.join(pkg,'package.json'),JSON.stringify({name:'@openai/codex',bin:{codex:'bin/codex.js'}}));fs.writeFileSync(path.join(pkg,'bin/codex.js'),"console.log('SYNTHETIC-OFFICIAL-ENTRY');process.exitCode=23;");
- const profile=path.join(tmp,'profile.ps1'),cli=path.join(installed,'bin/hud.mjs'),setup=spawnSync(process.execPath,[cli,'setup','--profile',profile,'--apply'],{encoding:'utf8'});assert.equal(setup.status,0,setup.stderr);
- const runner=path.join(tmp,'run.ps1');fs.writeFileSync(runner,". '"+profile.replaceAll("'","''")+"'\ncodex --version\nexit $LASTEXITCODE\n");
- for(const shell of ['powershell.exe','pwsh.exe']){const result=spawnSync(shell,['-NoLogo','-NoProfile','-NonInteractive','-File',runner],{encoding:'utf8',timeout:15000,env:{...process.env,PATH:npm+path.delimiter+process.env.PATH,LOCALAPPDATA:tmp}});assert.equal(result.status,23,result.stderr);assert.equal(result.stdout.trim(),'SYNTHETIC-OFFICIAL-ENTRY');}
+ function run(args,input){
+  const r=spawnSync(process.execPath,args,{cwd,env,input,encoding:'utf8',timeout:5000});
+  assert.equal(r.status,0,r.stderr);assert.equal(r.stderr,'');return r.stdout;
+ }
+ const doctor=JSON.parse(run(['bin/hud.mjs','doctor']));
+ assert.equal(doctor.version,pkg.version);assert.equal(doctor.config,'defaults');
+ const help=run(['bin/hud.mjs','help']);
+ assert.match(help,/\n  configure /);assert.match(help,/\/statusline/);
+ assert.doesNotMatch(help,/psmux|watch|mode |--launch|setup --profile/);
+ const mcp=json(plugin.mcpServers).mcpServers[doctor.provider];
+ const input=['initialize','tools/list','resources/read'].map((method,id)=>JSON.stringify({jsonrpc:'2.0',id,method,
+  params:{uri:'ui://mz-codex-hud/footer',_meta:{'com.openai/codex-statusline-state':{thread:{id:'test-12345678'}}}}})).join('\n')+'\n';
+ const [init,tools,read]=run(mcp.args,input).trim().split('\n').map(line=>JSON.parse(line).result);
+ assert.equal(init.serverInfo.version,pkg.version);
+ assert.equal(tools.tools[0].name,'statusline');assert.match(read.contents[0].text,/#12345678/);
+ assert.equal(fs.existsSync(path.join(env.LOCALAPPDATA,'mz-codex-hud','config.json')),false);
 });
 test('marketplace onboarding resolves to a shipped skill without source or build dependencies',t=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-onboarding-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
@@ -42,16 +40,4 @@ test('marketplace onboarding resolves to a shipped skill without source or build
  assert.equal(typeof manifest.onboardingSkill,'string','marketplace setup has no onboarding target');
  const skill=path.resolve(tmp,manifest.onboardingSkill);assert.ok(skill.startsWith(tmp+path.sep));
  assert.ok(fs.statSync(skill).isFile());assert.equal(path.basename(skill),'SKILL.md');assert.equal(path.basename(path.dirname(skill)),'hud-setup','marketplace setup must not invoke the manual start skill');
-});
-
-test('package registers one quiet hook for every main-conversation start source',t=>{
- const marketplace=JSON.parse(fs.readFileSync(path.join(root,'..','.agents','plugins','marketplace.json'),'utf8'));assert.equal(marketplace.name,'mz-cc-plugins');assert.ok(marketplace.plugins.some(p=>p.name==='task-handoff'));const entry=marketplace.plugins.find(p=>p.name==='codex-hud');assert.ok(entry);assert.equal(path.resolve(root,'..',entry.source.path),root);
- const manifest=JSON.parse(fs.readFileSync(path.join(root,'.codex-plugin','plugin.json'),'utf8'));assert.equal(manifest.hooks,'./hooks/hooks.json');const hooks=JSON.parse(fs.readFileSync(path.join(root,manifest.hooks),'utf8'));assert.deepEqual(Object.keys(hooks.hooks),['SessionStart']);const group=hooks.hooks.SessionStart[0];const matcher=new RegExp(group.matcher);for(const source of ['startup','resume','clear','fork'])assert.ok(matcher.test(source));assert.ok(!matcher.test('compact'));assert.equal(group.hooks[0].async,false);
-});
-test('package CLI can configure and render fixture telemetry with English labels and original task names',t=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hud-cli-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));const config=path.join(tmp,'config.json');
- const run=(args,input)=>spawnSync(process.execPath,['bin/hud.mjs',...args],{cwd:root,input,encoding:'utf8'});
- assert.equal(run(['config','set','display.showTodos','true','--config',config]).status,0);
- const row=(type,payload)=>JSON.stringify({type,payload,timestamp:'2026-11-02T00:00:00Z'})+'\n';fs.writeFileSync(path.join(tmp,'rollout-test.jsonl'),row('session_meta',{id:'session-fixture',cwd:'C:/Firmware'})+row('turn_context',{model:'sample',effort:'high'})+row('response_item',{type:'function_call',call_id:'plan',name:'update_plan',arguments:JSON.stringify({plan:[{step:'列出 Codex 常用插件',status:'in_progress'}]})}));
- const result=run(['once','--session','session-fixture','--sessions-root',tmp,'--config',config]);assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/Context/);assert.match(result.stdout,/Todo/);assert.match(result.stdout,/列出 Codex 常用插件/);assert.ok(!result.stdout.includes('上下文'));
 });

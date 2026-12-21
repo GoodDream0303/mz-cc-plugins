@@ -58,7 +58,7 @@ test('packaged layout editor previews a draft and saves only validated native pr
  const saved=JSON.parse(fs.readFileSync(file,'utf8'));
  assert.deepEqual(saved.nativeLayout,layout);
  assert.equal(saved.future.preserve,1);
- assert.equal(saved.host.autoStart,'disabled');
+ assert.equal('host' in saved,false);
  fs.writeFileSync(file,JSON.stringify({...saved,language:'zh-Hant'}));
  assert.equal((await call('save',{layout})).status,409);
  assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).language,'zh-Hant');

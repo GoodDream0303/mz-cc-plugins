@@ -1,30 +1,16 @@
-# Native status line in Codex HUD 0.13.0
+# Native status line in Codex HUD 1.0.0
 
 Local Codex CLI 0.178.0 can display the HUD in its own footer. Node 20+
 must be on PATH. The plugin registers the stdio MCP server `mz-codex-hud`
 through `.mcp.json`. No separate `codex mcp add` is needed. If you previously
 registered the standalone development provider, select the installed entry.
 
-## Switch modes
+## Select the provider
 
-Run the following commands from the installed plugin root.
-
-1. For native use, run `node bin/hud.mjs mode native`. In a new local chat
-   open `/statusline`, choose **Choose a status line provider**, then **Codex HUD**.
-   This replaces the built-in footer. You can decline hook trust for this mode.
-   Native use needs no PowerShell initialization or separate App Server.
-2. For the full pane, select **Default status line** in `/statusline`, then run
-   `node bin/hud.mjs mode pane`. Use an initialized PowerShell for the next chat.
-   First-time pane setup and hook review are described in the
-   [installation guide](../README.md#installation-and-one-time-powershell-setup).
-
-These commands set only the pane startup preference `host.autoStart` to
-`disabled` or `enabled`, respectively. Use `config set host.autoStart inherit`
-to restore inherited startup if needed. The provider selection belongs to Codex.
-No command rewrites `config.toml`, removes an existing PowerShell loader,
-moves a live chat or changes hook trust. If a hosted chat inherits the custom
-provider, it shows a short reminder to switch to Default instead of displaying
-a second HUD. The MCP process may still be started by Codex when not selected.
+Open `/statusline` in a local chat, choose **Choose a status line provider**
+and select **Codex HUD**. Select **Default status line** to return to the
+built-in footer. Codex may start the MCP process even when another provider
+is selected. See the [installation guide](../README.md) for upgrade steps.
 
 ## Configuration center
 
@@ -40,9 +26,8 @@ Choose a section with Up/Down and Enter, or press its number.
 | 4 Git settings | Branch indicators, file statistics and thresholds |
 | 5 Limits & alerts | Quota windows, visibility thresholds and context warnings |
 | 6 Language | English, Simplified Chinese or Traditional Chinese |
-| 7 Mode & pane | Future pane startup, backend and terminal geometry |
-| 8 Browser editor | Open the same layout in a browser |
-| 9 Reset appearance | Y resets the appearance draft, keeping language, startup and backend path |
+| 7 Browser editor | Open the same layout in a browser |
+| 8 Reset appearance | Y resets the appearance draft, keeping the language |
 
 Use Left/Right to change choices and Space to toggle switches. Enter edits
 text, numbers and colors. Enter again applies the value to the draft. Leave
@@ -57,7 +42,7 @@ another process changed the file. The native field editor controls visibility
 and formats. Explicit edits via `config set` to corresponding display switches
 or formats update existing overrides. Editing the theme color for an individual
 field such as context clears that field's custom color. The text menu
-`configure --plain` retains advanced pane settings and the pane preview.
+`configure --plain` also previews the native footer.
 
 ## Edit the native layout
 
@@ -109,7 +94,7 @@ measure request and cumulative usage. Rate limits have their own display
 formats. With only a weekly window the HUD shows its period once.
 
 The preview uses the native renderer, a synthetic thread, example Codex
-identity settings, sample Git state and a weekly limit. It never reads
+identity settings, sample Git state and synthetic five-hour and weekly limits. It never reads
 conversation logs. The language selector changes the editor interface.
 The HUD language and terminal palette still control the actual footer.
 Explicit field colors override threshold colors. `NO_COLOR` disables styling.
@@ -136,7 +121,7 @@ count is shown as a dash. Compact formats use three significant digits.
 
 ## Display settings
 
-Use `configure` or `config set` with the same settings file as the pane.
+Use `configure` or `config set` from the plugin directory.
 Changes appear on subsequent reads. Invalid edits retain the last valid
 settings. Use `MZ_HUD_CONFIG_FILE` for a custom absolute path. Ensure the
 CLI and server share `CODEX_HOME`.
@@ -164,8 +149,6 @@ CLI and server share `CODEX_HOME`.
   progress can use up to 128 cells when alone. On a shared row it reserves
   room for visible fields using the configured width or a 100-column estimate.
   Compact progress keeps its 20-cell cap. Empty activity rows collapse.
-  Paging, per-item lists, merged or right-aligned
-  groups, geometry and pane keyboard shortcuts remain pane features.
 
 ## Data and verification
 
@@ -183,101 +166,3 @@ For synthetic checks run
 use an isolated CLI home and a synthetic model. Check separate thread suffixes
 in the same directory, resume by full ID, change language while active, then
 narrow to 42 columns and restore the window.
-
-The following measurements cover the earlier standalone provider. They
-exclude the 0.9.0 plugin registration, settings reload and any installed
-PowerShell loader.
-
-## Performance comparison on Windows, 2026-12-17
-
-The native preview cut the number of resident processes from 44 to 16 in
-four local chats. It also reduced private memory and time to the first
-input prompt. The pane still supports more detail, resizing and paging.
-Keep the preview opt-in while testing those differences in daily use.
-
-### Scope and method
-
-- Windows 11 Pro build 26100, Core Ultra 5 125H, 18 logical processors,
-  Node 24.15.0, npm Codex 0.178.0. A local HTTP fixture returned the same
-  synthetic commentary, final reply, usage and quota headers in each turn.
-  Python 3.13, pywinpty 3.1.2, pyte 0.8.2 and psutil 7.2.2 drove 134 × 30
-  ConPTY terminals in an isolated small Git workspace. Each group used a
-  fresh test home shared by its four chats. No production transcripts or
-  account data were used.
-- CLI and native ran the official npm JavaScript launcher. Pane used the
-  installed 0.8.8 `codex-entry` with that npm installation and bundled
-  `3.4.0-hud-compact-v2`. Timing excludes PowerShell profile resolution,
-  plugin inventory and hook review. After the first reply the pane was
-  bound from the synthetic CLI via `doctor` and `start`. Every pane had
-  a unique thread ID matching its log header and a live viewer. The native
-  preview displayed the logged request usage. These checks exclude a
-  silent fallback to plain CLI.
-- Each pass started chats sequentially, retaining earlier chats. The first
-  prompt and first key therefore mix one fresh start with three additional
-  starts. We measured time from process launch to receipt of the terminal
-  update containing the input prompt. This excludes subsequent manual pane
-  attachment. For the first key we sent `Z` about 650 ms after prompt
-  detection, timed receipt of its echo and verified it in the input line.
-  This measures terminal output, not the physical screen.
-- Pass 1 ran pane, CLI, native. After setup and a two-second pause, each
-  group was sampled for 18 seconds. We then measured 20 single-key echoes,
-  clearing the input between keys. At four chats we rotated through the
-  windows (five keys each). P95 uses the nearest rank. Pass 2 ran native,
-  CLI, pane. Sampling started 25 seconds after the latest synthetic final
-  reply and lasted 15 seconds, removing the unequal setup delay.
-- Resource totals cover the npm or HUD entry and its persistent descendants,
-  including child console hosts. They exclude the outer terminal, harness,
-  HTTP fixture and processes that start and exit inside the sample, such
-  as short Git queries. USS means private resident memory. Commit means
-  private committed memory. CPU is user plus kernel time divided by elapsed
-  time, with 100% equal to one logical processor. The machine column divides
-  this figure by 18. Context switch counters sometimes decreased across
-  samples and are omitted.
-
-### Startup and echo
-
-Times in milliseconds. Prompt and first key use all eight launches per mode.
-Each repeat column summarizes 20 measurements from pass 1.
-
-| Mode | Prompt median (range) | First key median (range) | Single repeat median / P95 | Four repeat median / P95 |
-|---|---:|---:|---:|---:|
-| CLI | 1389.7 (1356.6–1460.7) | 26.8 (20.0–143.4) | 25.18 / 31.77 | 23.46 / 29.31 |
-| Pane 0.8.8 | 9485.6 (8732.4–11498.3) | 59.7 (31.2–126.6) | 43.87 / 51.11 | 45.23 / 54.17 |
-| Native preview | 1563.5 (1303.4–1970.8) | 24.1 (18.9–78.5) | 25.01 / 31.99 | 26.35 / 31.44 |
-
-### Resources after the same waiting period
-
-Pass 2, summed across all chats. Each cell is one short observation.
-
-| Chats | Mode | Processes | USS MiB | Commit MiB | CPU single core | CPU machine |
-|---:|---|---:|---:|---:|---:|---:|
-| 1 | CLI | 2 | 49.3 | 68.8 | 1.04% | 0.06% |
-| 1 | Pane 0.8.8 | 11 | 148.9 | 273.2 | 4.69% | 0.26% |
-| 1 | Native preview | 4 | 74.8 | 139.6 | 1.67% | 0.09% |
-| 4 | CLI | 8 | 193.0 | 280.6 | 20.00% | 1.11% |
-| 4 | Pane 0.8.8 | 44 | 501.9 | 1062.9 | 29.06% | 1.61% |
-| 4 | Native preview | 16 | 284.2 | 549.2 | 7.92% | 0.44% |
-
-### CPU variability
-
-Both passes in percent of one logical processor. The other processes include
-the npm launcher and any HUD, psmux and console helpers.
-
-| Chats | Mode | Pass 1 total | Pass 1 other | Pass 2 total | Pass 2 other |
-|---:|---|---:|---:|---:|---:|
-| 1 | CLI | 27.26% | 0.00% | 1.04% | 0.00% |
-| 1 | Pane 0.8.8 | 2.95% | 2.08% | 4.69% | 3.54% |
-| 1 | Native preview | 31.42% | 0.61% | 1.67% | 0.21% |
-| 4 | CLI | 3.12% | 0.09% | 20.00% | 0.00% |
-| 4 | Pane 0.8.8 | 28.38% | 21.96% | 29.06% | 21.77% |
-| 4 | Native preview | 7.73% | 2.26% | 7.92% | 1.46% |
-
-The single-chat CLI and native samples in pass 1 included elevated
-`codex.exe` activity. One of the four plain CLI processes used 15.83% of
-one core in pass 2. The cause is unknown. These observations support a
-reduction in helper overhead compared with the pane. They do not establish
-a CPU advantage over plain CLI. The short runs also leave long sessions,
-large repositories, real accounts, Windows Terminal paint latency and
-production hook startup unmeasured.
-
-[Timing samples and resource totals](evidence/2026-12-17-statusline.json)

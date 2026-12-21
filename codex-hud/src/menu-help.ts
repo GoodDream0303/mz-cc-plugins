@@ -6,7 +6,7 @@ const text=(en:string,zh:string,tw=zh):Copy=>[en,zh,tw];
 function local(copy:Copy,language:MenuLanguage):string{return copy[language==='en'?0:language==='zh-Hant'?2:1];}
 export function menuLanguage(value:unknown):MenuLanguage{return value==='zh-Hans'||value==='zh-Hant'?value:'en';}
 const ui={
- title:text('Codex HUD | 1 Layout  2 Display  3 Git  4 Colors  5 Terminal  6 Preset  7 Startup  v Preview  s Save  q Cancel','Codex HUD | 1 布局  2 显示  3 Git  4 颜色  5 终端  6 预设  7 启动  v 预览  s 保存  q 取消','Codex HUD | 1 版面  2 顯示  3 Git  4 色彩  5 終端  6 預設  7 啟動  v 預覽  s 儲存  q 取消'),
+ title:text('Codex HUD | 1 Layout  2 Display  3 Git  4 Colors  5 Preset  v Preview  s Save  q Cancel','Codex HUD | 1 布局  2 显示  3 Git  4 颜色  5 预设  v 预览  s 保存  q 取消','Codex HUD | 1 版面  2 顯示  3 Git  4 色彩  5 預設  v 預覽  s 儲存  q 取消'),
  select:text('Select an item or command, then Enter (n next, p previous, v preview, s save, q cancel; empty returns): ','选择选项或命令后按回车（n 下一页，p 上一页，v 预览，s 保存，q 取消；直接回车返回）： ','選擇選項或命令後按 Enter（n 下一頁，p 上一頁，v 預覽，s 儲存，q 取消；直接 Enter 返回）： '),
  firstPage:text('Already on the first page; use n for the next page.','已是第一页；输入 n 后按回车进入下一页。','已是第一頁；輸入 n 後按 Enter 進入下一頁。'),
  lastPage:text('Already on the last page; use p for the previous page.','已是最后一页；输入 p 后按回车返回上一页。','已是最後一頁；輸入 p 後按 Enter 返回上一頁。'),
@@ -39,20 +39,14 @@ interface Help {labels:readonly [string,string];example:unknown;effect:Copy}
 const catalogue:Record<string,Help>={};
 function add(key:string,zh:string,tw:string,example:unknown,en:string,cn:string,traditional=cn):void{catalogue[key]={labels:[zh,tw],example,effect:text(en,cn,traditional)};}
 add('language','语言','語言','zh-Hans','zh-Hans: Simplified Chinese menus and HUD labels; user task names stay as written.','zh-Hans：菜单和 HUD 标签使用简体中文，任务原文不变。','zh-Hans：選單與 HUD 標籤使用簡體中文，任務原文不變。');
-add('lineLayout','行布局','行版面','compact','compact: arrange groups continuously; expanded: separate groups. Both wrap to the viewport.','compact：各组连续排列；expanded：按组分行。超宽时均会换行。','compact：各組連續排列；expanded：按組分行。超寬時均會換行。');
-add('showSeparators','分隔线','分隔線',true,'On: separate expanded groups with a line; compact mode adds no separator rows.','开启：展开布局的组间增加分隔线；紧凑布局不增加分隔行。','開啟：展開版面的組間增加分隔線；緊湊版面不增加分隔行。');
+add('lineLayout','行布局','行版面','compact','Compact shortens progress and default bars.','紧凑模式缩短进度文本和默认进度条。','緊湊模式縮短進度文字和預設進度條。');
 add('pathLevels','目录层数','目錄層數',2,'2: projects/firmware; full: the complete project path.','2：projects/firmware；full：完整项目路径。','2：projects/firmware；full：完整專案路徑。');
-add('maxWidth','最大宽度','最大寬度',100,'100: cap width at 100 columns before the margin; 0: follow viewport width.','100：宽度上限为 100 列，再扣除预留列数；0：跟随窗口宽度。','100：寬度上限為 100 欄，再扣除預留欄數；0：跟隨視窗寬度。');
-add('forceMaxWidth','强制最大宽度','強制最大寬度',false,'Reserved; rendering respects the actual viewport.','保留项；渲染遵守实际窗口宽度。','保留項；呈現遵守實際視窗寬度。');
-add('elementOrder','元素顺序','元素順序',['project','context','usage','tools','todos'],'Order project, context, quota, tools and todos first; other visible groups follow.','依次显示项目、上下文、额度、工具、待办；其它可见组随后显示。','依序顯示專案、上下文、額度、工具、待辦；其他可見組隨後顯示。');
+add('maxWidth','最大宽度','最大寬度',100,'Limit each row to 100 columns. Zero removes this limit.','每行最多显示 100 列。0 表示不限宽。','每列最多顯示 100 欄。0 表示不限寬。');
 add('projectLineOrder','首行顺序','首行順序',['model','project','sessionName'],'Show model, project and session name first when those fields are enabled.','启用对应显示项后，首行优先显示模型、项目和会话名称。','啟用對應顯示項後，首行優先顯示模型、專案和會話名稱。');
-add('display.mergeGroups','同行分组','同行分組',[['context','usage']],'Merge context and quota, wrapping when necessary.','将上下文和额度合并，超宽时仍会换行。','將上下文與額度合併，超寬時仍會換行。');
-add('display.rightAlign','靠右元素','靠右元素',['usage'],'Right-align quota in a merged group when enough width is available.','在合并组内宽度足够时，将额度靠右显示。','在合併組內寬度足夠時，將額度靠右顯示。');
 add('gitStatus.enabled','显示 Git 信息','顯示 Git 資訊',true,'On: git:(main); off: hide Git metadata.','开启：git:(main)；关闭：隐藏 Git 信息。','開啟：git:(main)；關閉：隱藏 Git 資訊。');
 add('gitStatus.showDirty','修改标记','修改標記',true,'On: git:(main*) when the working tree has changes.','开启：工作区有修改时显示 git:(main*)。','開啟：工作區有修改時顯示 git:(main*)。');
 add('gitStatus.showAheadBehind','领先与落后','領先與落後',true,'On: git:(main ↑2 ↓1) when tracking counts are available.','开启：存在跟踪信息时显示 git:(main ↑2 ↓1)。','開啟：存在追蹤資訊時顯示 git:(main ↑2 ↓1)。');
 add('gitStatus.showFileStats','文件统计','檔案統計',true,'!2 +1 ?3: modified, added and untracked file counts.','!2 +1 ?3：分别表示修改、新增和未跟踪文件数。','!2 +1 ?3：分別表示修改、新增和未追蹤檔案數。');
-add('gitStatus.branchOverflow','长分支名处理','長分支名稱處理','truncate','truncate: shorten long branches; wrap: allow wrapping with the content.','truncate：截短长分支名；wrap：允许随内容换行。','truncate：截短長分支名稱；wrap：允許隨內容換行。');
 for(const [key,zh,tw,value]of [['pushWarningThreshold','未推送警告阈值','未推送警告門檻',3],['pushCriticalThreshold','未推送严重阈值','未推送嚴重門檻',10]] as const)
  add('gitStatus.'+key,zh,tw,value,value+' ahead commits: change branch color; 0: disable this threshold.',value+'：领先提交达到此数量时改变分支颜色；0：禁用本阈值。',value+'：領先提交達到此數量時改變分支色彩；0：停用此門檻。');
 
@@ -66,7 +60,7 @@ const flags:Record<string,readonly [string,string,string]>={
  showModelScopedUsage:['按模型统计额度','按模型統計額度',''],showTools:['工具活动','工具活動','✓ exec_command'],showSkills:['技能活动','技能活動',''],
  showAgents:['子代理','子代理','Agents: reviewer [running] (gpt-example)'],
  showTodos:['待办进度','待辦進度','Todo: Verify configuration (0/1)'],showSessionName:['会话名称','會話名稱','Session: Task name'],
- showAuth:['订阅类型','訂閱類型','pro'],showAuthUser:['登录用户','登入使用者',''],showCodexVersion:['Codex 版本','Codex 版本','Codex 0.166.0'],
+ showAuthUser:['登录用户','登入使用者',''],showCodexVersion:['Codex 版本','Codex 版本','Codex 0.166.0'],
  showEffortLevel:['推理强度','推理強度','◕ high'],showMemoryUsage:['内存占用','記憶體用量',''],showPromptCache:['提示缓存','提示快取',''],
  showSessionTokens:['会话累计 Token','會話累計 Token','Session tokens 130k'],showOutputStyle:['输出风格','輸出風格',''],
  showSessionStartDate:['会话开始时间','會話開始時間','Started 20m ago'],showLastResponseAt:['最后响应时间','最後回應時間','Last response 1m ago'],
@@ -100,9 +94,6 @@ add('display.timeFormat','时间格式','時間格式','both','relative/elapsed:
 add('display.hourCycle','时制','時制','h23','h23: 00-23; h12: 1-12 with AM/PM. Applies to absolute timestamps.','h23：00–23 时；h12：1–12 时及上午/下午。用于绝对时间。','h23：00–23 時；h12：1–12 時及上午/下午。用於絕對時間。');
 add('display.customLinePosition','自定义行位置','自訂行位置','first','first: before other HUD content; last: after it.','first：在其它 HUD 内容之前显示；last：在内容之后显示。','first：在其他 HUD 內容之前顯示；last：在內容之後顯示。');
 add('display.addedDirsLayout','附加目录布局','附加目錄版面','inline','Preserved only; additional directory data is unavailable.','保留项；没有附加目录数据。','保留項；沒有附加目錄資料。');
-add('display.toolNameMaxLength','工具名称最大长度','工具名稱最大長度',20,'20: truncate longer tool names; 0: no separate name limit.','20：截短过长工具名；0：不单独限制名称长度。','20：截短過長工具名稱；0：不單獨限制名稱長度。');
-add('display.toolsMaxVisible','最多显示工具组数','最多顯示工具組數',4,'Show up to four tool/status groups; active groups first. Counts cover retained recent calls. 0 shows all.','最多显示 4 个工具与状态分组，执行中优先；次数统计保留的近期调用。0 表示全部。','最多顯示 4 個工具與狀態分組，執行中優先；次數統計保留的近期呼叫。0 表示全部。');
-add('display.agentsMaxVisible','最多显示代理数','最多顯示代理數',3,'Show three agent rows, active first; keep at most two completions for 60 seconds when end time is known. 0 shows all active rows. Hidden active work gets a +N summary.','默认显示 3 行代理，执行中优先；有完成时间时保留 60 秒，已结束最多 2 行。0 显示全部活跃代理；隐藏的活跃任务显示 +N。','預設顯示 3 列代理，執行中優先；有完成時間時保留 60 秒，已結束最多 2 列。0 顯示全部活躍代理；隱藏的活躍工作顯示 +N。');
 add('display.authUserLength','用户名称长度','使用者名稱長度',8,'Preserved only; credentials and account names are not read.','保留项；不读取认证凭据或账户名称。','保留項；不讀取認證憑證或帳戶名稱。');
 for(const [key,zh,tw,value]of [['contextWarningThreshold','上下文警告阈值','上下文警告門檻',70],['contextCriticalThreshold','上下文严重阈值','上下文嚴重門檻',85]] as const)
  add('display.'+key,zh,tw,value,value+'%: change context color at or above this used percentage.',value+'%：上下文已用达到此比例时改变颜色。',value+'%：上下文已用達到此比例時改變色彩。');
@@ -125,19 +116,8 @@ add('colors.git','Git 颜色','Git 色彩','#66ccff','Preserved setting; the cur
 add('colors.usageWarning','额度警告颜色','額度警告色彩','#66ccff','Native quota warning color from 70% to below 90%.','原生额度用量达到 70% 但低于 90% 时的警告颜色。','原生額度用量達 70% 但低於 90% 時的警告色彩。');
 add('colors.barFilled','进度条填充字符','進度條填滿字元','█','At 30%, repeat this character three times in a ten-step bar.','30% 时，十格进度条中使用 3 个此字符。','30% 時，十格進度條中使用 3 個此字元。');
 add('colors.barEmpty','进度条空白字符','進度條空白字元','░','At 30%, repeat this character seven times in a ten-step bar.','30% 时，十格进度条中使用 7 个此字符。','30% 時，十格進度條中使用 7 個此字元。');
-add('terminal.paneSize','备用面板比例','備用面板比例',0.3,'0.3: use about 30% height when initial rows is 0, or cap content fitting. Fixed initial rows ignore this ratio.','0.3：初始行数为 0 时使用约 30% 高度，或限制内容适配的高度。固定初始行数不受此比例限制。','0.3：初始列數為 0 時使用約 30% 高度，或限制內容適配的高度。固定初始列數不受此比例限制。');
-add('terminal.initialRows','初始可见行数','初始可見列數',6,'6: create a HUD with six visible inner rows; short panes reduce this to preserve Codex space. 0: use the fallback ratio. Content fitting takes priority when enabled. Applies only at creation; later manual resizing is preserved.','6：创建时 HUD 内部可见 6 行；窗口过矮时缩小以保留 Codex 空间。0：使用备用面板比例。启用内容适配时优先适配内容。仅在创建时使用，之后保留手动拖动尺寸。','6：建立時 HUD 內部可見 6 列；視窗過矮時縮小以保留 Codex 空間。0：使用備用面板比例。啟用內容適配時優先適配內容。僅在建立時使用，之後保留手動拖曳尺寸。');
-add('terminal.autoHeight','初始高度适应内容','初始高度配合內容',true,'On: fit content at creation within the ratio cap instead of using initial rows. Off by default: create six visible rows. Later manual resizing is preserved.','开启：创建时在比例上限内适应内容，优先于初始行数。默认关闭：创建时可见 6 行。之后保留手动拖动尺寸。','開啟：建立時在比例上限內配合內容，優先於初始列數。預設關閉：建立時可見 6 列。之後保留手動拖曳尺寸。');
-add('terminal.dynamicHeight','持续高度适应内容','持續高度配合內容',true,'On: 3 visible content rows use 3 HUD rows and 6 use 6, within the ratio cap and ten source rows. Growth coalesces for 50 ms; shrink waits two stable seconds, independently of refresh cadence. Manual sizes are fitted again while on. Off: preserve fixed/manual height.','开启：3 行内容占 3 行，6 行占 6 行；受比例上限限制并保留主区 10 行。增高合并 50 毫秒内的变化，缩小等待稳定 2 秒，不依赖刷新周期；开启时手动拖动后会重新适配。关闭：保留固定或手动高度。','開啟：3 列內容占 3 列，6 列占 6 列；受比例上限限制並保留主區 10 列。增高合併 50 毫秒內的變化，縮小等待穩定 2 秒，不依賴更新週期；開啟時手動拖曳後會重新配合。關閉：保留固定或手動高度。');
-add('terminal.refreshMs','刷新间隔（毫秒）','重新整理間隔（毫秒）',2000,'2000: update timed fields, heartbeat and notification fallback every two seconds; file and terminal changes can refresh sooner.','2000：时间显示、心跳及通知兜底每 2 秒检查；文件与终端变化可提前刷新。','2000：時間顯示、心跳及通知備援每 2 秒檢查；檔案與終端變化可提早更新。');
-add('terminal.margin','预留列数','預留欄數',4,'Reserve four columns when computing content width.','计算内容宽度时预留 4 列。','計算內容寬度時預留 4 欄。');
-add('startup.enabled','旧版自动启动','舊版自動啟動',false,'Keep false while old 0.3.4 sessions exist; use exact-host auto start instead.','仍有旧版 0.3.4 会话时保持 false；使用精确宿主自动启动。','仍有舊版 0.3.4 會話時保持 false；使用精確宿主自動啟動。');
-add('startup.window','旧版目标窗口','舊版目標視窗','last','Compatibility only; attachment uses the verified source pane.','仅用于兼容；附着使用已验证的来源面板。','僅用於相容；附著使用已驗證的來源面板。');
-add('host.psmuxPath','便携 psmux 路径','可攜式 psmux 路徑','C:/tools/psmux/psmux.exe','Use an existing verified portable executable at this absolute path; no installation is performed.','使用此绝对路径下已存在并核验的便携程序；设置路径不会安装程序。','使用此絕對路徑下已存在並核驗的可攜式程式；設定路徑不會安裝程式。');
-add('host.autoStart','窗格自动启动','窗格自動啟動','disabled','For native HUD, disable pane startup and choose Codex HUD in /statusline. For a pane, enable startup and choose Default status line.','原生模式选 disabled，在 /statusline 选择 Codex HUD。窗格模式选 enabled，恢复默认状态栏。','原生模式選 disabled，在 /statusline 選擇 Codex HUD。窗格模式選 enabled，恢復預設狀態列。');
 
 const reasons:Record<string,Copy>={
- forceMaxWidth:text('Rendering respects actual viewport width.','渲染遵守实际窗口宽度。','呈現遵守實際視窗寬度。'),
  'display.showSkills':text('Reliable active-Skill events are unavailable.','没有可靠的活跃技能事件。','沒有可靠的活躍技能事件。'),
  'display.showMemoryUsage':text('Other-process memory inspection is unsupported.','不支持读取其它进程的内存。','不支援讀取其他處理程序的記憶體。'),
  'display.showPromptCache':text('Authoritative cache expiry is unavailable.','没有权威的缓存到期数据。','沒有權威的快取到期資料。'),
@@ -148,8 +128,6 @@ const reasons:Record<string,Copy>={
  'display.showModelScopedUsage':text('Per-model quota data is unavailable.','没有按模型区分的额度数据。','沒有按模型區分的額度資料。'),
  'display.showAddedDirs':text('Additional directories are not reported.','未提供附加目录数据。','未提供附加目錄資料。'),
  'display.showConfigCounts':text('Loaded configuration counts are not reported.','未提供已加载配置的数量。','未提供已載入設定的數量。'),
- 'startup.enabled':text('Legacy compatibility only; use exact-host auto start.','旧版兼容项；使用精确宿主自动启动。','舊版相容項；使用精確宿主自動啟動。'),
- 'startup.window':text('Legacy compatibility only; use the verified source pane.','旧版兼容项；使用已验证的来源面板。','舊版相容項；使用已驗證的來源面板。')
 };
 for(const key of ['showCost','showRoutedCost','showDailyCost'])reasons['display.'+key]=text('Authoritative billing data is unavailable.','没有权威的计费数据。','沒有權威的計費資料。');
 reasons['display.advisorOverride']=reasons['display.showAdvisor'];
@@ -157,11 +135,10 @@ for(const key of ['externalUsagePath','externalUsageWritePath'])reasons['display
 const choices:Record<string,Copy>={
  en:text('English','英文','英文'),'zh-Hans':text('Simplified Chinese','简体中文','簡體中文'),'zh-Hant':text('Traditional Chinese','繁体中文','繁體中文'),
  expanded:text('Separate groups','按组分行','按組分行'),compact:text('Compact format','紧凑格式','緊湊格式'),full:text('Full value or path','完整值或完整路径','完整值或完整路徑'),short:text('Short model name','简短模型名','簡短模型名稱'),
- truncate:text('Truncate','截短','截短'),wrap:text('Wrap','换行','換行'),percent:text('Used percentage','已用百分比','已用百分比'),tokens:text('Token counts','Token 数量','Token 數量'),remaining:text('Remaining amount','剩余量','剩餘量'),both:text('Both formats','同时显示两种格式','同時顯示兩種格式'),
+ percent:text('Used percentage','已用百分比','已用百分比'),tokens:text('Token counts','Token 数量','Token 數量'),remaining:text('Remaining amount','剩余量','剩餘量'),both:text('Both formats','同时显示两种格式','同時顯示兩種格式'),
  symbol:text('Symbol only','仅符号','僅符號'),text:text('Text only','仅文本','僅文字'),relative:text('Relative time','相对时间','相對時間'),absolute:text('Absolute time','绝对时间','絕對時間'),elapsed:text('Relative time','相对时间','相對時間'),elapsedAndAbsolute:text('Relative and absolute','相对和绝对时间','相對和絕對時間'),
  auto:text('Locale default','跟随地区默认值','跟隨地區預設值'),h11:text('12-hour, 0-11','12 小时制（0–11）','12 小時制（0–11）'),h12:text('12-hour, 1-12','12 小时制（1–12）','12 小時制（1–12）'),h23:text('24-hour, 0-23','24 小时制（0–23）','24 小時制（0–23）'),h24:text('24-hour, 1-24','24 小时制（1–24）','24 小時制（1–24）'),
  first:text('Before other content','其它内容之前','其他內容之前'),last:text('After other content','其它内容之后','其他內容之後'),inline:text('Same line','同一行','同一行'),line:text('Separate line','独立行','獨立行'),
- inherit:text('Follow legacy preference','遵循旧版偏好','遵循舊版偏好'),enabled:text('Enable exact-host startup','启用精确宿主启动','啟用精確宿主啟動'),disabled:text('Disable exact-host startup','关闭精确宿主启动','關閉精確宿主啟動')
 };
 const contextualChoices:Record<string,Record<string,Copy>>={
  pathLevels:{full:text('Complete project path','完整项目路径','完整專案路徑')},

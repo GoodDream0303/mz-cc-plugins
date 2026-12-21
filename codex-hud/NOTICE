@@ -5,10 +5,5 @@ layout were informed by claude-hud 0.8.0:
 https://github.com/jarrodwatts/claude-hud
 Copyright (c) 2026 Jarrod Watts, distributed under the MIT License.
 
-The Codex adapter, launch lifecycle, Windows Terminal integration, and plugin
-implementation are maintained in mz-cc-plugins. This project is not affiliated
+The Codex adapter, status line, editors and plugin implementation are maintained in mz-cc-plugins. This project is not affiliated
 with OpenAI or Anthropic.
-
-Autostart owner/liveness rules were informed by the MIT-licensed oh-my-codex HUD
-runtime (Yeachan Heo and contributors). The immutable PID/nonce claim protocol
-here is implemented independently; no OMX orchestration runtime is included.

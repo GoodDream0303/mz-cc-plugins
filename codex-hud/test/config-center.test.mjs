@@ -14,7 +14,7 @@ function fixture(config=defaultConfig()){
 
 test('layout and general settings share one draft until save, including switching languages',()=>{
  const {config,center,press,view}=fixture();
- assert.match(view(),/1\. Layout editor.*8\. Browser editor/s);
+ assert.match(view(),/1\. Layout editor.*7\. Browser editor/s);
  press('return');press('left');press('left');press('tab');press('escape');
  assert.match(view(),/Context 78\.0k \/ 212\.0k/);
  press('6');press('right');press('escape');
@@ -29,21 +29,21 @@ test('layout and general settings share one draft until save, including switchin
  assert.deepEqual(config,defaultConfig());
 });
 test('browser can open directly, but a draft must be saved or kept in the center',()=>{
- assert.equal(fixture().press('8'),'browser');
+ assert.equal(fixture().press('7'),'browser');
  const {press,view}=fixture();
  press('down');press('return');press('down');press('return');
  press('1');press('2');press('0');press('return');press('escape');
- assert.equal(press('8'),undefined);assert.match(view(),/Unsaved changes/);
+ assert.equal(press('7'),undefined);assert.match(view(),/Unsaved changes/);
  press('escape');press('2');assert.match(view(),/120/);
- press('escape');press('8');assert.equal(press('s'),'browser');
+ press('escape');press('7');assert.equal(press('s'),'browser');
 });
-test('reset appearance needs confirmation and preserves runtime and unknown preferences',()=>{
- const original=validateConfig({language:'zh-Hant',host:{autoStart:'disabled',psmuxPath:'portable.exe'},startup:{enabled:false},maxWidth:67,future:{keep:true}});
+test('reset appearance needs confirmation and preserves language and unknown preferences',()=>{
+ const original=validateConfig({language:'zh-Hant',maxWidth:67,future:{keep:true}});
  const {press,center}=fixture(set(original,'nativeLayout.context','tokens'));
- press('9');press('escape');assert.equal(center.changed,false);
- press('9');press('y');
+ press('8');press('escape');assert.equal(center.changed,false);
+ press('8');press('y');
  assert.equal(center.config.maxWidth,0);assert.equal(center.config.nativeLayout,undefined);
- for(const key of ['language','host','startup','future'])assert.deepEqual(center.config[key],original[key]);
+ for(const key of ['language','future'])assert.deepEqual(center.config[key],original[key]);
  assert.equal(press('q'),'cancel');
 });
 test('explicit changes supersede corresponding layout overrides without resetting other preferences',()=>{
@@ -64,7 +64,7 @@ test('explicit changes supersede corresponding layout overrides without resettin
 test('all groups fit a narrow terminal, range errors keep the draft, and presets update visibility',()=>{
  for(const language of ['en','zh-Hans','zh-Hant']){
   const {center,press}=fixture(validateConfig({language}));
-  for(const n of '12345679'){
+  for(const n of '1234568'){
    press(n);
    const lines=center.screen(42,14,false);
    assert.ok(lines.length<=14&&lines.every(l=>displayWidth(l)<42&&!l.includes('undefined')));

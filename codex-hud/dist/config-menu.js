@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin } from 'node:process';
-import { saveLayout } from './layout-editor.js';
+import { preview as renderPreview, saveLayout } from './layout-editor.js';
 import { definitions, get, loadConfig, preferenceValue, preset, set } from './config.js';
 import { menuLanguage, menuText, menuOptionAvailable, optionHelp } from './menu-help.js';
 function valueText(value, language) {
@@ -21,7 +21,10 @@ function valueError(error, definition, language) {
         return copy.invalidArray + ': ' + JSON.stringify(detail.example);
     return copy.invalidValue + ': ' + detail.label + '; ' + copy.inputExample + ': ' + JSON.stringify(detail.example);
 }
-export async function configure(file, preview = () => []) {
+function preview(config) {
+    return renderPreview(config, true, process.stdout.columns || 120).map(row => row.map(p => p.text).join(''));
+}
+export async function configure(file) {
     if (!stdin.isTTY)
         throw new Error('Interactive configuration requires a terminal; use config set instead');
     const original = loadConfig(file);
@@ -53,7 +56,7 @@ export async function configure(file, preview = () => []) {
                 console.log(copy.pageOnly);
                 continue;
             }
-            if (answer === '6') {
+            if (answer === '5') {
                 console.log(copy.presetHelp);
                 const choice = (await rl.question(copy.preset)).trim();
                 if (!choice)
@@ -68,7 +71,7 @@ export async function configure(file, preview = () => []) {
                     }
                 continue;
             }
-            const section = { '1': 'layout', '2': 'display', '3': 'git', '4': 'colors', '5': 'terminal', '7': 'startup' }[answer];
+            const section = { '1': 'layout', '2': 'display', '3': 'git', '4': 'colors' }[answer];
             if (!section) {
                 console.error(copy.invalidSelection);
                 continue;

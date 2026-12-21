@@ -11,7 +11,6 @@ const categories = [
     ['Git settings', 'Git 设置', 'Git 設定'],
     ['Limits & alerts', '额度与告警', '額度與警示'],
     ['Language', '语言设置', '語言設定'],
-    ['Mode & pane', '运行模式与窗格', '執行模式與窗格'],
     ['Browser editor', '浏览器可视化配置', '瀏覽器視覺化設定'],
     ['Reset appearance', '恢复默认外观', '還原預設外觀']
 ];
@@ -26,7 +25,6 @@ const groups = {
     4: available.filter(d => d.section === 'git' && d.key !== 'gitStatus.enabled'),
     5: options('display.showFiveHourUsage', 'display.showSevenDayUsage', 'display.usageThreshold', 'display.sevenDayThreshold', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'),
     6: options('language'),
-    7: [...options('host.autoStart', 'host.psmuxPath'), ...available.filter(d => d.section === 'terminal')]
 };
 const presets = ['minimal', 'essential', 'full'];
 export class ConfigCenter {
@@ -65,7 +63,7 @@ export class ConfigCenter {
             this.editor = new TerminalLayout(this.config);
             this.editor.working = this.working;
         }
-        if (n === 8 && !this.changed)
+        if (n === 7 && !this.changed)
             return 'browser';
     }
     edit(d, value) {
@@ -117,7 +115,7 @@ export class ConfigCenter {
         if (name === 'q')
             return 'cancel';
         if (name === 's') {
-            if (this.section === 8)
+            if (this.section === 7)
                 return 'browser';
             this.back();
             return 'save';
@@ -132,7 +130,7 @@ export class ConfigCenter {
         }
         const step = name === 'up' || name === 'left' ? -1 : 1;
         if (this.section === 0) {
-            if (input && /^[1-9]$/.test(input))
+            if (input && /^[1-8]$/.test(input))
                 return this.enter(Number(input));
             if (enter)
                 return this.enter(this.home + 1);
@@ -140,9 +138,9 @@ export class ConfigCenter {
                 this.home = (this.home + step + categories.length) % categories.length;
             return;
         }
-        if (this.section === 8)
+        if (this.section === 7)
             return;
-        if (this.section === 9) {
+        if (this.section === 8) {
             if (name === 'y') {
                 this.config = resetAppearance(this.config);
                 this.back();
@@ -186,16 +184,16 @@ export class ConfigCenter {
         while (lines.length < 4)
             lines.push('');
         lines.push(ink('─'.repeat(width), 'dim'));
-        if (this.section === 8 || this.section === 9) {
-            const prompt = this.section === 8 ?
+        if (this.section === 7 || this.section === 8) {
+            const prompt = this.section === 7 ?
                 t('Unsaved changes. S saves and opens the browser. Esc goes back.', '有未保存的修改。S 保存并打开浏览器，Esc 返回。', '有未儲存的變更。S 儲存並開啟瀏覽器，Esc 返回。') :
-                t('Y resets appearance in the draft. Language and startup are kept. Esc goes back.', 'Y 将草稿外观恢复默认，保留语言和启动设置。Esc 返回。', 'Y 將草稿外觀還原預設，保留語言與啟動設定。Esc 返回。');
+                t('Y resets appearance in the draft. Language is kept. Esc goes back.', 'Y 将草稿外观恢复默认，保留语言。Esc 返回。', 'Y 將草稿外觀還原預設，保留語言。Esc 返回。');
             return lines.concat(wrapFields([prompt], width));
         }
         const copy = menuText(this.language);
         const help = this.input !== undefined ? [t('Enter apply · Esc back · "" clears text', 'Enter 应用 · Esc 返回 · "" 清空文本', 'Enter 套用 · Esc 返回 · "" 清空文字')] :
             [this.section ? t('↑↓ Select · ←→ Change · Enter edit', '↑↓ 选择 · ←→ 更改 · Enter 编辑', '↑↓ 選擇 · ←→ 變更 · Enter 編輯') :
-                    t('↑↓ Select · Enter open · 1–9', '↑↓ 选择 · Enter 打开 · 1–9', '↑↓ 選擇 · Enter 開啟 · 1–9'),
+                    t('↑↓ Select · Enter open · 1–8', '↑↓ 选择 · Enter 打开 · 1–8', '↑↓ 選擇 · Enter 開啟 · 1–8'),
                 ...(this.section ? [t('Esc Back', 'Esc 返回')] : []), t('V Preview', 'V 预览', 'V 預覽'), t('S Save', 'S 保存', 'S 儲存'), t('Q Cancel', 'Q 取消')];
         const footer = wrapFields(help, width).map(s => ink(s, 'cyan'));
         let rows, current = this.home;
@@ -206,10 +204,6 @@ export class ConfigCenter {
             const items = groups[this.section];
             rows = items.map(d => {
                 const option = optionHelp(d, this.language), v = preferenceValue(this.config, d.key);
-                if (d.key === 'host.autoStart') {
-                    const mode = v === 'disabled' ? t('Native', '原生') : v === 'enabled' ? t('Pane', '窗格') : t('Inherit', '继承', '繼承');
-                    return t('Startup mode', '启动模式', '啟動模式') + '   ' + mode;
-                }
                 const value = typeof v === 'boolean' ? (v ? copy.on : copy.off) : option.choices.find(c => c.value === v)?.label ?? String(v);
                 return option.label + '   ' + (value || '—');
             });
@@ -219,9 +213,7 @@ export class ConfigCenter {
             if (this.input !== undefined)
                 footer.unshift(ink('> ' + this.input + '▏', accent));
             const info = d ? optionHelp(d, this.language) : undefined;
-            const detail = this.message || (d?.key === 'host.autoStart'
-                ? t('Native → /statusline → Codex HUD · Pane → Default status line', '原生 → /statusline → Codex HUD · 窗格 → 默认状态栏', '原生 → /statusline → Codex HUD · 窗格 → 預設狀態列')
-                : info ? info.effect : copy.presetHelp);
+            const detail = this.message || (info ? info.effect : copy.presetHelp);
             const hint = d && this.input !== undefined && !this.message ? d.key + ' · ' + copy.example + ' ' + JSON.stringify(info?.example) +
                 (d.min !== undefined ? ' [' + d.min + '–' + d.max + ']' : '') : detail;
             footer.unshift(ink(hint, this.message ? 'red' : 'yellow'));

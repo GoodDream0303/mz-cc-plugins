@@ -216,7 +216,7 @@ test('disabled groups stay hidden and Codex identity preferences remain availabl
  assert.match(plain(tree),/Model high.*示例.*构建与测试/);
  assert.doesNotMatch(plain(tree),/hidden|Last|Context|Limits|Window|Session /);
 });
-test('packaged provider is discoverable and modes only change future pane startup',t=>{
+test('packaged provider ignores legacy launch preferences and leaves configuration untouched',t=>{
  const {root}=fixture(t);
  const product=path.resolve(import.meta.dirname,'..');
  const json=file=>JSON.parse(fs.readFileSync(path.join(product,file),'utf8'));
@@ -224,15 +224,12 @@ test('packaged provider is discoverable and modes only change future pane startu
  const mcp=json(plugin.mcpServers).mcpServers['mz-codex-hud'];
  assert.equal(plugin.version,json('package.json').version);
  assert.equal(mcp.command,'node');assert.equal(mcp.cwd,'.');
- assert.ok(mcp.env_vars.includes('MZ_HUD_ORIGIN'));
+ assert.ok(!mcp.env_vars.includes('MZ_HUD_ORIGIN'));
  const file=path.join(root,'prefs.json');
  fs.writeFileSync(file,JSON.stringify({language:'zh-Hans',startup:{enabled:false},host:{autoStart:'enabled'},future:{keep:1}}));
  const env={...process.env,CODEX_HOME:root,MZ_HUD_CONFIG_FILE:file,MZ_HUD_ORIGIN:''};
- const mode=name=>execFileSync(process.execPath,['bin/hud.mjs','mode',name],{cwd:product,env,encoding:'utf8'});
  const read=()=>JSON.parse(fs.readFileSync(file,'utf8'));
  const first=read();
- assert.match(mode('native'),/\/statusline/);
- assert.equal(read().host.autoStart,'disabled');
  const rpc=(id,method,params)=>JSON.stringify({jsonrpc:'2.0',id,method,params});
  const input=[rpc(0,'initialize',{}),rpc(1,'resources/read',{uri:'ui://mz-codex-hud/footer',_meta:{'com.openai/codex-statusline-state':{thread,account}}})].join('\n')+'\n';
  const run=origin=>{
@@ -241,10 +238,8 @@ test('packaged provider is discoverable and modes only change future pane startu
   return plain(JSON.parse(JSON.parse(lines[1]).result.contents[0].text));
  };
  assert.match(run(''),/上下文 ░░░░░░░░ 6%/);
- assert.match(run('live-pane'),/窗格.*\/statusline/);
- assert.match(mode('pane'),/Default status line/);
- assert.equal(read().host.autoStart,'enabled');assert.equal(read().startup.enabled,false);
- assert.equal(read().language,first.language);assert.deepEqual(read().future,first.future);
+ assert.match(run('live-pane'),/上下文 ░░░░░░░░ 6%/);
+ assert.deepEqual(read(),first);
  assert.equal(fs.existsSync(path.join(root,'config.toml')),false);
 });
 

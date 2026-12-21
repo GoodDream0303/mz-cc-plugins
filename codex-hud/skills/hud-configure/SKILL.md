@@ -1,6 +1,6 @@
 ---
 name: hud-configure
-description: Open the Codex HUD configuration center or its keyboard or browser layout editor. Adjust fields, layout, colors, presets, limits, language and startup preferences.
+description: Open the Codex HUD configuration center or its keyboard or browser layout editor. Adjust fields, layout, colors, presets, limits and language.
 ---
 
 # Configure Codex HUD
@@ -27,9 +27,8 @@ Start-Process -FilePath $node -ArgumentList $arguments -WindowStyle Normal
 
 Report the launch and navigation keys. Do not send keystrokes to another
 terminal or wait for the user to finish. Up/Down and Enter select a category.
-1 opens the keyboard layout, 8 opens the browser. Esc goes back with the draft,
-S saves and Q cancels. Changing startup affects future chats only. The user
-chooses Codex HUD or Default status line separately in `/statusline`.
+1 opens the keyboard layout, 7 opens the browser. Esc goes back with the draft,
+S saves and Q cancels.
 
 In the keyboard editor, Up/Down select a field, Left/Right change its format,
 Space toggles visibility, minus/plus reorder and Tab changes rows. S saves.
@@ -50,19 +49,10 @@ reloads valid changes automatically.
 
 The configuration center follows `language` (en, zh-Hans or zh-Hant).
 Use section 6 to switch languages. Use `configure --plain` only for the
-older line menu, including advanced pane settings.
+line-based menu with a native preview.
 
-Quota has a master switch plus independent five-hour/seven-day switches.
-Only the weekly window is enabled by default. Show only reported windows and skip a five-hour placeholder
-for a weekly-only account. Initial height defaults to `terminal.initialRows=6`;
-explicit `terminal.autoHeight=true` opts into content fitting, while initialRows=0
-with auto-height off selects percentage sizing. Those initial-sizing edits apply
-at creation. The separate `terminal.dynamicHeight` switch defaults to true for continuous
-content fitting in an already running verified host: three visible content rows
-use three HUD rows and six use six, within the ratio cap and ten source rows.
-Growth waits one stable refresh; shrinking waits at least two seconds. While on,
-manual dragging is fitted again after the debounce. Turn it off to preserve
-fixed/manual height. Keep existing sizing preferences unless a change is requested.
+Quota has a master switch and independent five-hour and weekly switches.
+Only the weekly window is enabled by default. Show only reported windows.
 
 For import, run `import-claude --path "<claude-hud-config.json>"` to show the mapping report; use `--yes` only when importing has been requested. Never import Claude settings.json, its env, statusLine shell commands, or credentials.
 

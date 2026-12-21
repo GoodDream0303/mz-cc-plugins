@@ -44,7 +44,7 @@ export function preview(config, working, width) {
             model: { display_name: 'GPT-6', reasoning_level: 'high', provider: 'OpenAI' }, permissions: { display_name: 'Read Only' },
             usage: { context: { used_percentage: 33, used_tokens: 78000, context_window_size: 212000 },
                 total: { total_input_tokens: 1200000, cache_read_input_tokens: 980000, output_tokens: 18200 } } },
-        account: { rate_limits: [{ limit_id: 'codex', secondary_limit: { window_minutes: 10080, used_percent: 63, resets_at: Math.floor(now / 1000) + 406800 } }] }
+        account: { rate_limits: [{ limit_id: 'codex', primary_limit: { window_minutes: 300, used_percent: 28, resets_at: Math.floor(now / 1000) + 7200 }, secondary_limit: { window_minutes: 10080, used_percent: 63, resets_at: Math.floor(now / 1000) + 406800 } }] }
     };
     const snapshot = emptySnapshot(id);
     snapshot.cwd = cwd;
