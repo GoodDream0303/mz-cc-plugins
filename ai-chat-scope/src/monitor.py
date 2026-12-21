@@ -6,7 +6,7 @@ import time
 import re
 
 from session_types import SessionSnapshot, to_gui_row
-from terminal_tabs import terminal_positions
+from terminal_tabs import terminal_layout
 
 
 def _label(value, limit=200):
@@ -50,6 +50,37 @@ def row_action(row):
     if row.get("provider") == "codex" and "copy_id" in row.get("capabilities", ()):
         return "copy_id"
     return None
+
+
+def match_terminal_tabs(rows, positions, names):
+    """Fill gaps for this snapshot only. Registered tabs always take priority."""
+    claims = Counter(row.terminal_tab for row in rows if row.terminal_tab)
+    windows = {tab[0] for tab in claims}
+    anchored = {tab[0] for tab in claims if claims[tab] == 1 and tab in positions}
+    if not anchored:
+        return rows
+    titles = Counter(row.title for row in rows)
+    candidates = {}
+    for tab, name in names.items():
+        # Codex renders "[spinner ]thread name | current directory". The
+        # directory can change after startup and is not a session identity.
+        title, _, directory = name.rpartition(" | ")
+        title = re.sub(r"^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ", "", title)
+        if title and directory:
+            candidates.setdefault(title, []).append(tab)
+    matched = list(rows)
+    for index, row in enumerate(rows):
+        old = row.terminal_tab
+        if (old in positions or claims[old] > 1 or row.freshness != "fresh"
+                or not row.indexed_title or titles[row.title] != 1):
+            continue
+        tabs = candidates.get(row.title, ())
+        if len(tabs) != 1 or tabs[0] in claims:
+            continue
+        tab = tabs[0]
+        if tab[0] in anchored and (old[0] == tab[0] if old else len(windows) == 1):
+            matched[index] = replace(row, terminal_tab=tab)
+    return matched
 
 
 def order_by_terminal(rows, positions):
@@ -105,7 +136,8 @@ class Monitor:
                     diagnostics = (provider + "：状态暂不可用",)
                 positions = None
                 if getattr(source, "provider", None) == "Codex":
-                    positions = terminal_positions(row.terminal_tab for row in rows if row.terminal_tab)
+                    positions, names = terminal_layout(row.terminal_tab for row in rows)
+                    rows = match_terminal_tabs(rows, positions, names)
                 with self._lock:
                     if positions is not None:
                         self._terminal_positions = positions

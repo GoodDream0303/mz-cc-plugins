@@ -311,7 +311,8 @@ class CodexSource:
                     detail = "等待用户消息"
             snapshots.append(SessionSnapshot("codex", sid, cwd=cwd, title=title,
                 state=row_state, state_detail=detail, started_at=started,
-                freshness=freshness, capabilities=tuple(capabilities)))
+                freshness=freshness, capabilities=tuple(capabilities),
+                indexed_title=meta.get("source") == "cli" and sid in self._titles))
         recordings = {row.session_id: self._paths[row.session_id] for row in snapshots
                       if row.freshness != 'stale'}
         syncing = {row.session_id for row in snapshots if row.freshness == 'syncing'}

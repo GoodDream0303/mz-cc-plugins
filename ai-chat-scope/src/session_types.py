@@ -19,6 +19,7 @@ class SessionSnapshot:
     job_id: Optional[str] = None
     bg_info: Optional[dict] = None
     terminal_tab: Optional[tuple] = None
+    indexed_title: bool = False
 
     @property
     def key(self):

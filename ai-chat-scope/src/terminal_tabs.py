@@ -149,9 +149,11 @@ def _tab_items(automation, window, *, names=False):
                             name = ""
                             if names:
                                 bstr = ct.c_void_p()
-                                _call(element, 23, (ct.POINTER(ct.c_void_p), ct.byref(bstr)))  # get_CurrentName
                                 try:
+                                    _call(element, 23, (ct.POINTER(ct.c_void_p), ct.byref(bstr)))  # get_CurrentName
                                     name = ct.wstring_at(bstr) if bstr else ""
+                                except OSError:
+                                    name = None  # Keep the position, but uniqueness is unknown.
                                 finally:
                                     ole.SysFreeString(bstr)
                             results.append(((window, runtime_id), bounds.left, name))
@@ -160,13 +162,15 @@ def _tab_items(automation, window, *, names=False):
     return results
 
 
-def terminal_positions(tabs):
+def terminal_layout(tabs):
     wanted = set(tabs)
+    unbound = None in wanted
+    wanted.discard(None)
     counts = Counter(window for window, runtime_id in wanted)
     windows = [window for window, count in counts.items() if count >= 2]
     if os.name != "nt" or not windows:
-        return {}
-    positions = {}
+        return {}, {}
+    positions, names = {}, {}
     try:
         api = _user32()
         with _automation() as automation:
@@ -174,14 +178,32 @@ def terminal_positions(tabs):
                 if not _is_terminal(api, window):
                     continue
                 try:
-                    pairs = [(tab, x) for tab, x, name in _tab_items(automation, window) if tab in wanted]
+                    need_names = unbound and len(counts) == 1
+                    items = _tab_items(automation, window, names=need_names)
                 except OSError:
                     continue
-                if len({x for tab, x in pairs}) == len(pairs):
-                    positions.update(pairs)
+                # Normally the registered IDs suffice. Only look at captions
+                # when a registration is missing or a tab was recreated.
+                if not need_names and len({tab for tab, _, _ in items if tab in wanted}) < counts[window]:
+                    try:
+                        items = _tab_items(automation, window, names=True)
+                        need_names = True
+                    except OSError:
+                        need_names = False  # Retain the first position-only read.
+                registered = [(tab, x) for tab, x, _ in items if tab in wanted]
+                if (len({x for _, x in registered}) != len(registered)
+                        or len({tab for tab, _ in registered}) != len(registered)):
+                    continue
+                positions.update(registered)
+                if (need_names and len({x for _, x, _ in items}) == len(items)
+                        and len({tab for tab, _, _ in items}) == len(items)
+                        and all(name is not None for _, _, name in items)):
+                    for tab, x, name in items:
+                        positions[tab] = x
+                        names[tab] = name
     except OSError:
-        return {}
-    return positions
+        return {}, {}
+    return positions, names
 
 
 def register_tab(marker):
@@ -200,7 +222,7 @@ def register_tab(marker):
                 window = owner if _is_terminal(api, owner) else api.GetForegroundWindow()
                 if _is_terminal(api, window):
                     items = _tab_items(automation, window, names=True)
-                    matches = [tab for tab, x, name in items if name.endswith(marker)]
+                    matches = [tab for tab, x, name in items if name and name.endswith(marker)]
                     if len(matches) == 1:
                         handle, runtime_id = matches[0]
                         return ",".join(map(str, (handle, *runtime_id)))

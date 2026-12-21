@@ -68,6 +68,70 @@ class TerminalTabTests(unittest.TestCase):
         rows = [right, first, second]
         self.assertEqual(order_by_terminal(rows, {LEFT: 10, RIGHT: 200}), rows)
 
+    def test_missing_and_replaced_ids_follow_unique_codex_tab_titles(self):
+        from monitor import match_terminal_tabs, order_by_terminal
+
+        first, second, gone = [(120, (42, 10, 4, n)) for n in (9, 205, 162)]
+        rows = [SessionSnapshot('codex', 'a', terminal_tab=LEFT),
+                SessionSnapshot('codex', 'b', terminal_tab=RIGHT),
+                SessionSnapshot('codex', 'c', title='集成测试', cwd='C:/old', indexed_title=True),
+                SessionSnapshot('codex', 'd', title='文档', terminal_tab=gone, indexed_title=True)]
+        positions = {first: 10, second: 20, LEFT: 30, RIGHT: 40}
+        names = {first: '⠋ 集成测试 | new', second: '文档 | repo', LEFT: 'changed', RIGHT: ''}
+        matched = match_terminal_tabs(rows, positions, names)
+        self.assertEqual([r.session_id for r in order_by_terminal(matched, positions)], list('cdab'))
+        self.assertEqual([r.terminal_tab for r in rows], [LEFT, RIGHT, None, gone])
+        positions[first] = 50
+        self.assertEqual([r.session_id for r in order_by_terminal(matched, positions)], list('dabc'))
+
+    def test_title_fallback_rejects_ambiguous_or_unreliable_matches(self):
+        from dataclasses import replace
+        from monitor import match_terminal_tabs
+
+        vacant = (120, (42, 10, 4, 640))
+        bound = SessionSnapshot('codex', 'bound', terminal_tab=LEFT)
+        right = SessionSnapshot('codex', 'other', terminal_tab=RIGHT)
+        row = SessionSnapshot('codex', 'one', title='Review', indexed_title=True)
+        positions = {LEFT: 1, RIGHT: 2, vacant: 3}
+        names = {vacant: 'Review | repo'}
+        for candidate, extra, labels in [
+                (row, [], {vacant: 'Review more | repo'}),
+                (row, [], {vacant: 'Review'}),
+                (row, [], {LEFT: 'Review | repo'}),
+                (row, [], {LEFT: 'Review | repo', **names}),
+                (row, [replace(row, session_id='two')], names),
+                (row, [replace(bound, session_id='two', terminal_tab=OTHER)], names),
+                (replace(row, terminal_tab=OTHER), [], names),
+                (replace(row, terminal_tab=LEFT), [], names),
+                (replace(row, indexed_title=False), [], names),
+                (replace(row, freshness='stale'), [], names)]:
+            with self.subTest(candidate=candidate, extra=extra, labels=labels):
+                rows = [bound, right, candidate, *extra]
+                self.assertEqual(match_terminal_tabs(rows, positions, labels), rows)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows Terminal layout')
+    @patch('terminal_tabs._is_terminal', return_value=True)
+    @patch('terminal_tabs._automation')
+    @patch('terminal_tabs._tab_items')
+    def test_layout_only_reads_names_for_gaps_and_preserves_registered_positions(self, items, *_):
+        from terminal_tabs import terminal_layout
+
+        vacant = (120, (42, 10, 4, 640))
+        items.return_value = [(LEFT, 20, ''), (RIGHT, 30, '')]
+        self.assertEqual(terminal_layout([LEFT, None]), ({}, {}))
+        items.assert_not_called()
+        self.assertEqual(terminal_layout([LEFT, RIGHT]), ({LEFT: 20, RIGHT: 30}, {}))
+        self.assertFalse(items.call_args.kwargs['names'])
+        for extra in [(vacant, 20, 'Duplicate | repo'), (vacant, 10, None)]:
+            items.return_value = [(LEFT, 20, ''), (RIGHT, 30, ''), extra]
+            self.assertEqual(terminal_layout([LEFT, RIGHT, None]), ({LEFT: 20, RIGHT: 30}, {}))
+            self.assertTrue(items.call_args.kwargs['names'])
+        items.side_effect = [[(LEFT, 20, ''), (vacant, 10, '')],
+                             [(LEFT, 20, ''), (vacant, 10, 'Review | repo')]]
+        positions, names = terminal_layout([LEFT, RIGHT])
+        self.assertEqual(positions, {LEFT: 20, vacant: 10})
+        self.assertEqual(names[vacant], 'Review | repo')
+
     def test_session_start_binds_the_registered_tab_and_resume_can_change_it(self):
         from codex_lifecycle import capture_session_start, session_selection
         from terminal_tabs import TAB_ENV
