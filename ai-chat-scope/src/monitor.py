@@ -71,15 +71,20 @@ def match_terminal_tabs(rows, positions, names):
     matched = list(rows)
     for index, row in enumerate(rows):
         old = row.terminal_tab
-        if (old in positions or claims[old] > 1 or row.freshness != "fresh"
+        if (old in positions or claims[old] > 1 or row.freshness == "stale"
                 or not row.indexed_title or titles[row.title] != 1):
             continue
         tabs = candidates.get(row.title, ())
         if len(tabs) != 1 or tabs[0] in claims:
             continue
         tab = tabs[0]
-        if tab[0] in anchored and (old[0] == tab[0] if old else len(windows) == 1):
-            matched[index] = replace(row, terminal_tab=tab)
+        if tab[0] not in anchored:
+            continue
+        if old is None and len(windows) != 1:
+            continue
+        if old is not None and old in positions:
+            continue
+        matched[index] = replace(row, terminal_tab=tab)
     return matched
 
 

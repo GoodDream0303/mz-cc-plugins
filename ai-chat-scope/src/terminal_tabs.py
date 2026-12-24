@@ -167,7 +167,9 @@ def terminal_layout(tabs):
     unbound = None in wanted
     wanted.discard(None)
     counts = Counter(window for window, runtime_id in wanted)
-    windows = [window for window, count in counts.items() if count >= 2]
+    has_orderable_window = any(count >= 2 for count in counts.values())
+    windows = [window for window, count in counts.items()
+               if count >= 2 or (has_orderable_window and len(counts) > 1)]
     if os.name != "nt" or not windows:
         return {}, {}
     positions, names = {}, {}
@@ -178,7 +180,9 @@ def terminal_layout(tabs):
                 if not _is_terminal(api, window):
                     continue
                 try:
-                    need_names = unbound and len(counts) == 1
+                    # Multiple recorded windows can mean a Terminal window was
+                    # closed and sessions were resumed in a replacement window.
+                    need_names = (unbound and len(counts) == 1) or len(counts) > 1
                     items = _tab_items(automation, window, names=need_names)
                 except OSError:
                     continue

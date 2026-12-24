@@ -1,8 +1,8 @@
 # AI Chat Scope
 
-Windows 上的轻量置顶悬浮窗，在一个列表里查看多个 **Claude Code 与 Codex CLI** 会话。版本 2.3.1，由 claude-scope 更名。
+Windows 上的轻量置顶悬浮窗，在一个列表里查看多个 **Claude Code 与 Codex CLI** 会话。版本 2.3.2，由 claude-scope 更名。
 
-2.3.1 修复部分 Codex 会话因标签登记缺失或标识失效而错序的问题。在已登记窗口内，Scope 可用唯一匹配的会话名补齐本轮排序所需的位置。
+2.3.2 修复旧 Windows Terminal 窗口关闭后，Codex 会话在新窗口恢复时因旧标签标识失效而错序的问题。Scope 会用唯一会话名重新绑定新窗口中的标签位置。
 
 2.3.0 新增 PowerShell 7 的可选标签登记配置。登记时优先查找当前控制台所属的 Terminal 窗口，日志同步期间保留已核对的标签位置。修复中断状态遗漏、旧会话残留和启动误报，关闭前再次核对会话身份。
 
